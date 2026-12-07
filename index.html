@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Schibsted+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+:root{--sz:min(560px,92vw);--l:#f0d9b5;--d:#b58863;--bg:#19212F;--bg2:#222c3f;--line:#37435d;--ink:#ece8df;--mute:#98a1bb;--ember:#ff8a3d;--red:#e5303a;--tl:#8fd3c0;--serif:'Fraunces',Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.65 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.025em;word-spacing:.08em}
+header{display:flex;justify-content:space-between;align-items:center;padding:24px 40px}
+.brand{display:flex;align-items:center;gap:26px;background:none;border:0;padding:0;font:400 68px/1 var(--serif);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);cursor:pointer}
+.brand svg{width:104px;height:104px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--bg2);border:1px solid var(--line);border-radius:0;padding:7px 14px;cursor:pointer}
+button:hover,button.on{border-color:var(--ember)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.hbtns{display:flex;gap:12px}.acct{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:0;padding:10px 38px;font-size:18px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:0;padding:6px 9px;max-width:100%}
+input[type=text],input[type=password],textarea{width:100%;margin:3px 0}textarea{min-height:70px}
+small{color:var(--mute)}a{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+/* home */
+.home{display:grid;grid-template-columns:340px minmax(0,800px);gap:56px;justify-content:center;align-items:start;padding:30px 24px 60px}
+.menu{display:flex;flex-direction:column;gap:22px}
+.big{height:92px;display:flex;align-items:center;gap:18px;padding:0 28px;border:2px solid var(--line);border-radius:0;font:400 28px var(--serif);letter-spacing:.08em;text-transform:uppercase}
+.big .t{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden}.big .em{font-size:38px;line-height:1}.pick button{min-width:0}.pick .t{width:100%;text-align:center;white-space:nowrap;overflow:hidden}
+.cal{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+#heat{width:100%;border:2px solid var(--line);border-radius:0;background:var(--bg2);overflow:hidden}
+.hh{display:flex;gap:10px;align-items:center;padding:12px 18px;border-bottom:2px solid var(--line)}.hh h3{margin:0 auto 0 0;font:400 22px var(--serif)}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding:16px 20px 8px;color:var(--mute);text-align:center;font-size:15px}
+#cells{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding:0 20px 20px}
+.cell{display:block;position:relative;aspect-ratio:1.25;border-radius:0}.cell span{position:absolute;top:8px;left:11px;font-size:16px;font-weight:600}.cell:not(.e):hover{outline:2px solid #fff}.l3 span,.l4 span{color:#1b1208}.e{visibility:hidden}
+.l0{background:#2c3752}.l1{background:#6b3f24}.l2{background:#a8591f}.l3{background:#e07a2a}.l4{background:#ffb35c}
+.fire{font:400 50px/1 var(--serif);text-transform:uppercase}
+/* pages */
+.card{max-width:660px;margin:20px auto 50px;background:var(--bg2);border:1px solid var(--line);border-radius:0;padding:22px 26px}
+.card h3,.sec h3{margin:16px 0 6px;font:400 24px var(--serif)}.card h3:first-child{margin-top:0}
+.game{display:flex;gap:40px;justify-content:center;align-items:flex-start;flex-wrap:wrap;padding:10px 20px 50px}
+aside{width:430px;max-width:92vw}aside.wide{width:620px}
+h1{margin:0;font:400 38px/1.2 var(--serif);letter-spacing:.03em}.line{min-height:1.5em;margin:8px 0 18px;color:var(--mute);font-variant-numeric:tabular-nums}
+.stat{display:flex;align-items:baseline;gap:10px;font-size:19px;margin:6px 0}.stat b{margin-left:auto;font:400 34px var(--serif)}
+.sec{margin-top:18px}
+.pick{display:flex;gap:14px}.pick button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:18px}.pick img{width:84px}
+.res{font-size:20px}.bad{color:#ff9d8f}.ok{color:#b9e38a}.cm{font-style:italic;color:var(--mute)}
+.ln{padding:5px 8px;border-radius:0;cursor:pointer;font-size:15px}.ln:hover{background:var(--bg2)}
+/* board */
+.board{position:relative;width:var(--sz);height:var(--sz);display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);box-shadow:0 8px 30px rgba(0,0,0,.5);user-select:none}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.l{background:var(--l)}.d{background:var(--d)}.sq img{width:100%;height:100%;pointer-events:none}
+.last{box-shadow:inset 0 0 0 100px rgba(155,199,0,.41)}.hl{box-shadow:inset 0 0 0 100px rgba(255,200,0,.6)}.sel{box-shadow:inset 0 0 0 100px rgba(20,85,30,.5)}
+.dot{position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,85,30,.5);pointer-events:none}
+.x{position:absolute;color:#d32f2f;font:700 calc(var(--sz)/8*.75) sans-serif;text-shadow:0 0 4px #fff;pointer-events:none}
+.rk,.fl{position:absolute;font:600 11px sans-serif;text-decoration:none;color:#5a3d22;opacity:.75;pointer-events:none}.rk{top:2px;left:3px}.fl{bottom:1px;right:3px}
+.arr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* tree */
+#tree{height:310px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:0;margin:10px 0}
+.te{fill:none;stroke:#3a4468;stroke-width:1.6}.te.on{stroke:var(--ember);stroke-width:2.6}
+.tn{cursor:pointer}.tn rect{fill:var(--bg2);stroke:#3a4468;stroke-width:1.4}.tn text{letter-spacing:0;fill:var(--mute);font:600 16px 'Schibsted Grotesk',sans-serif;pointer-events:none}
+.tn.on rect{stroke:var(--ember)}.tn.on text{fill:var(--ink)}.tn.cur rect{fill:var(--ember)}.tn.cur text:not(.tl){fill:#1b1208}.tn:hover rect{stroke:#fff}
+.tn text.tl{fill:var(--tl);font:italic 15px var(--serif)}
+#tip{position:fixed;display:none;z-index:9;background:#0e121c;border:1px solid var(--line);border-radius:0;padding:8px 11px;font-size:14px;max-width:270px;pointer-events:none}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0e121c;border:1px solid var(--line);padding:9px 16px;border-radius:0;display:none}
+@media(max-width:900px){.home{grid-template-columns:1fr}header{padding:14px 16px}.brand{font-size:30px;gap:14px}.brand svg{width:52px;height:52px}}
+</style></head><body>
+<header><button class="brand" onclick="go('home')" aria-label="Home"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="21" fill="none" stroke="#e5303a" stroke-width="4"/><path d="M32 2v15M32 47v15M2 32h15M47 32h15" stroke="#e5303a" stroke-width="4" stroke-linecap="round"/><image href="https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett/wP.svg" x="14" y="14" width="36" height="36"/></svg>Chess Trainer</button><div class="hbtns"><button class="acct" id="homebtn" onclick="go('home')">Home <span>🏠</span></button><button class="acct" onclick="go('settings')">Account <span>👤</span></button></div></header>
+<div id="page"></div><div id="tip"></div><div id="toast"></div>
+<script>
+const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>new Date().toLocaleDateString('en-CA');
+const PIECE=(c,t)=>`https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett/${c}${t.toUpperCase()}.svg`;
+let cfg=JSON.parse(localStorage.getItem('chessCfg')||'{}');
+let S=JSON.parse(localStorage.getItem('chessLib')||'null')||{cats:['Openings','Endgames','Tactics','Other'],chs:[],log:{},stats:{},updated:0};
+let view='home',G=new Chess(),BS={},P=null,ST=null,TREE=[],sync=cfg.gh?'Connecting…':'Saved on this device only';
+let HY=new Date().getFullYear(),HM=new Date().getMonth(),tm;
+const saveCfg=()=>localStorage.setItem('chessCfg',JSON.stringify(cfg));
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2800)}
+function setSync(t){sync=t;const e=$('#sync');if(e)e.textContent=t}
+
+/* ---------- storage + GitHub Gist sync ---------- */
+function save(){S.updated=Date.now();localStorage.setItem('chessLib',JSON.stringify(S));clearTimeout(tm);tm=setTimeout(push,1500)}
+const hdr=()=>({Authorization:'Bearer '+cfg.gh,Accept:'application/vnd.github+json'});
+const GF='chess-library.json';
+async function push(){if(!cfg.gh||!cfg.gist)return;try{const r=await fetch('https://api.github.com/gists/'+cfg.gist,{method:'PATCH',headers:hdr(),body:JSON.stringify({files:{[GF]:{content:JSON.stringify(S)}}})});setSync(r.ok?'Synced to GitHub':'Sync failed ('+r.status+')')}catch(e){setSync('Offline: saved on this device')}}
+async function pull(){if(!cfg.gh)return;try{let id=cfg.gist;
+ if(!id){const l=await(await fetch('https://api.github.com/gists?per_page=100',{headers:hdr()})).json();const g=Array.isArray(l)&&l.find(g=>g.files&&g.files[GF]);if(g)id=cfg.gist=g.id}
+ if(id){const g=await(await fetch('https://api.github.com/gists/'+id,{headers:hdr()})).json();const f=g.files&&g.files[GF];if(f){const R=JSON.parse(f.content);if(R.updated>S.updated){S=R;localStorage.setItem('chessLib',JSON.stringify(S))}}}
+ else{const g=await(await fetch('https://api.github.com/gists',{method:'POST',headers:hdr(),body:JSON.stringify({description:'Chess trainer library',public:false,files:{[GF]:{content:JSON.stringify(S)}}})})).json();cfg.gist=g.id}
+ saveCfg();setSync('Synced to GitHub')}catch(e){setSync('Offline: saved on this device')}if(view==='home'||view==='settings')render()}
+
+/* ---------- PGN + tree ---------- */
+function addMove(pos,san,par){let c=pos.ch.find(x=>x.san===san);if(c)return c;const g=new Chess(pos.f);const m=g.move(san,{sloppy:true});if(!m)return null;
+ c=pos.ch.find(x=>x.san===m.san);if(c)return c;c={san:m.san,f:g.fen(),ch:[]};pos.ch.push(c);if(par)par.set(c,pos);return c}
+function parsePGN(txt){return txt.split(/\n(?=\s*\[Event )/).map(ch=>{
+ const name=((ch.match(/\[ChapterName "([^"]*)"/)||ch.match(/\[Event "([^"]*)"/)||[])[1]||'Chapter').replace(/^.*?:\s*/,'');
+ const fen=(ch.match(/\[FEN "([^"]+)"\]/)||[])[1]||START;
+ const body=ch.split('\n').filter(l=>!l.trim().startsWith('[')).join(' ');
+ const root={f:fen,ch:[]},par=new Map();let pos=root,stack=[];
+ for(const t of body.match(/\{[^}]*\}|\(|\)|\$\d+|[^\s(){}]+/g)||[]){
+  if(t[0]==='{'){const c=t.slice(1,-1).replace(/\[%[^\]]*\]/g,'').trim();if(c&&pos!==root)pos.c=(pos.c?pos.c+' ':'')+c}
+  else if(t==='('){stack.push(pos);pos=par.get(pos)||root}
+  else if(t===')'){pos=stack.pop()||pos}
+  else if(/^\$\d+$/.test(t)||/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t))continue;
+  else{const san=t.replace(/^\d+\.+/,'').replace(/[!?]+$/,'');if(san)pos=addMove(pos,san,par)||pos}}
+ return{id:Math.random().toString(36).slice(2,9),name,cat:'Openings',side:'w',active:true,root}}).filter(c=>c.root.ch.length)}
+const pathText=n=>n.map((x,i)=>(i%2?'':(i/2+1)+'.')+x.san).join(' ');
+const histText=g=>g.history().map((s,i)=>(i%2?'':(i/2+1)+'.')+s).join(' ');
+function leaves(n,p=[],out=[]){if(!n.ch.length&&p.length)out.push(p);n.ch.forEach(c=>leaves(c,[...p,c],out));return out}
+const lineName=p=>[...p].reverse().map(n=>n.n).find(Boolean)||'';
+
+/* ---------- streaks / log ---------- */
+const day=()=>S.log[today()]||(S.log[today()]={p:0,ok:0,s:{}});
+function streaks(){const days=Object.keys(S.log).filter(k=>S.log[k].p>0).sort();const num=k=>Math.round(new Date(k+'T00:00').getTime()/864e5);
+ let best=0,run=0,prev=null;for(const k of days){run=prev!==null&&num(k)-prev===1?run+1:1;prev=num(k);best=Math.max(best,run)}
+ let cur=0;const set=new Set(days);const t=new Date();if(!set.has(today()))t.setDate(t.getDate()-1);
+ while(set.has(t.toLocaleDateString('en-CA'))){cur++;t.setDate(t.getDate()-1)}return{cur,best}}
+
+/* ---------- board ---------- */
+function boardHTML(g,o){const b=g.board();let h='';
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const ri=o.flip?7-r:r,fi=o.flip?7-c:c,sq='abcdefgh'[fi]+(8-ri),p=b[ri][fi];
+  const cls=['sq',(fi+ri)%2?'d':'l'];if(o.hl&&o.hl.includes(sq))cls.push('hl');if(o.last&&o.last.includes(sq))cls.push('last');if(o.sel===sq)cls.push('sel');
+  h+=`<div class="${cls.join(' ')}" data-sq="${sq}">${p?`<img alt="" draggable="false" src="${PIECE(p.color,p.type)}">`:''}${o.dests&&o.dests.includes(sq)?'<i class="dot"></i>':''}${o.x===sq?'<b class="x">✕</b>':''}${c===0?`<s class="rk">${8-ri}</s>`:''}${r===7?`<s class="fl">${'abcdefgh'[fi]}</s>`:''}</div>`}
+ if(o.arrow){const pt=s=>{const f='abcdefgh'.indexOf(s[0]),ri=8-s[1];return[(o.flip?7-f:f)+.5,(o.flip?7-ri:ri)+.5]};const[a,b2]=pt(o.arrow[0]),[c,d]=pt(o.arrow[1]);
+  h+=`<svg class="arr" viewBox="0 0 8 8"><defs><marker id="ah" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto"><path d="M0,0L4,2L0,4z" fill="#2a9d3f"/></marker></defs><line x1="${a}" y1="${b2}" x2="${c}" y2="${d}" stroke="#2a9d3f" stroke-width=".18" opacity=".9" marker-end="url(#ah)"/></svg>`}
+ return h}
+const drawBoard=()=>{const b=$('#board');if(b)b.innerHTML=boardHTML(G,BS)};
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('.sq');if(el)click(el.dataset.sq)});
+function click(sq){const pOK=view==='practice'&&P&&!P.busy&&!P.done&&G.turn()===P.side,sOK=view==='study'&&ST;if(!pOK&&!sOK)return;
+ if(BS.sel&&BS.dests&&BS.dests.includes(sq)){const f=BS.sel;BS.sel=null;BS.dests=null;return pOK?pMove(f,sq):sMove(f,sq)}
+ const p=G.get(sq);if(p&&p.color===G.turn()){BS.sel=sq;BS.dests=G.moves({square:sq,verbose:true}).map(m=>m.to)}else{BS.sel=null;BS.dests=null}drawBoard()}
+document.addEventListener('keydown',e=>{if(view==='study'&&ST&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key==='ArrowRight')sNext();if(e.key==='ArrowLeft')sPrev()}});
+
+/* ---------- practice ---------- */
+function pStart(side){const act=S.chs.filter(c=>c.active&&c.side===side);if(!act.length){toast('No active '+(side==='w'?'White':'Black')+' chapters. Add one under Study.');return}
+ const f=act[0].root.f;G=new Chess(f);P={side,cur:act.filter(c=>c.root.f===f).map(c=>c.root),wrong:0,missed:false,busy:false,done:false,name:''};
+ view='practice';BS={flip:side==='b'};render();pNext()}
+function best(){const cand=P.cur.flatMap(n=>n.ch)[0];return G.moves({verbose:true}).find(m=>m.san===cand.san)}
+function pMove(from,to){const m=G.move({from,to,promotion:'q'});if(!m)return render();
+ const hit=P.cur.flatMap(n=>n.ch.filter(c=>c.san===m.san));
+ if(hit.length){P.cur=hit;P.wrong=0;P.name=P.cur.map(n=>n.n).find(Boolean)||P.name;BS={flip:P.side==='b',last:[m.from,m.to]};P.busy=true;render();return setTimeout(pNext,400)}
+ G.undo();P.missed=true;P.wrong++;const e=best();BS={flip:P.side==='b',x:to,hl:[e.from],arrow:P.wrong>1?[e.from,e.to]:null};P.busy=true;render();
+ setTimeout(()=>{BS.x=null;P.busy=false;render()},700)}
+async function pNext(){const c=P.cur.flatMap(n=>n.ch);P.busy=false;if(!c.length)return pFinish();if(G.turn()===P.side){render();return}
+ P.busy=true;const san=await pick(c);const m=G.move(san);P.cur=P.cur.flatMap(n=>n.ch.filter(x=>x.san===san));P.name=P.cur.map(n=>n.n).find(Boolean)||P.name;
+ BS={flip:P.side==='b',last:[m.from,m.to]};P.busy=false;render();if(!P.cur.flatMap(n=>n.ch).length)pFinish()}
+function pFinish(){P.done=true;const d=day();d.p++;if(!P.missed){d.ok++;S.cs=(S.cs||0)+1;S.bs=Math.max(S.bs||0,S.cs)}else S.cs=0;save();render()}
+async function pick(c){c=c.filter((x,i)=>c.findIndex(y=>y.san===x.san)===i);const w=await weights(G.fen(),c);let r=Math.random()*w.reduce((a,b)=>a+b,0);
+ for(let i=0;i<c.length;i++){r-=w[i];if(r<=0)return c[i].san}return c[0].san}
+async function weights(fen,c){const key=fen.split(' ').slice(0,4).join(' ');let st=S.stats[key];
+ if(!st&&cfg.lichess){try{const r=await fetch('https://explorer.lichess.org/lichess?variant=standard&moves=30&topGames=0&recentGames=0&fen='+encodeURIComponent(fen),{headers:{Authorization:'Bearer '+cfg.lichess}});
+  if(r.ok){const j=await r.json();st={};j.moves.forEach(m=>st[m.san]=m.white+m.draws+m.black);S.stats[key]=st;save()}}catch(e){}}
+ return c.map(x=>((st&&st[x.san])||0)+1)}
+
+/* ---------- study / edit ---------- */
+const sCur=()=>ST.path.length?ST.path[ST.path.length-1]:ST.ch.root;
+function sSet(path){ST.path=path;G=new Chess(sCur().f);BS={flip:ST.ch.side==='b'};render()}
+function openCh(id){const ch=S.chs.find(c=>c.id===id);view='study';ST={ch,path:[],line:null,edit:false};G=new Chess(ch.root.f);BS={flip:ch.side==='b'};render()}
+function sMove(from,to){const g=new Chess(sCur().f),m=g.move({from,to,promotion:'q'});if(!m)return render();
+ let n=sCur().ch.find(c=>c.san===m.san);
+ if(!n){if(!ST.edit){BS={flip:ST.ch.side==='b',x:to};render();setTimeout(()=>{BS.x=null;render()},600);return}n=addMove(sCur(),m.san);save()}
+ sSet([...ST.path,n])}
+function sNext(){const L=ST.line;let n=L&&ST.path.every((x,i)=>L[i]===x)&&L[ST.path.length]||sCur().ch[0];if(n)sSet([...ST.path,n])}
+const sPrev=()=>{if(ST.path.length)sSet(ST.path.slice(0,-1))};
+function logLine(l){const d=day(),k=ST.ch.id+'|'+pathText(l);d.s[k]=d.s[k]||{n:0,l:ST.ch.name+' – '+(lineName(l)||pathText(l).slice(0,40))};d.s[k].n++;save()}
+function openLine(i){const l=leaves(ST.ch.root)[i];ST.line=l;logLine(l);sSet([])}
+function treeClick(i){const o=TREE[i];if(!o.n.ch.length&&o.p.length){ST.line=o.p;logLine(o.p)}sSet(o.p)}
+function delNode(){if(!ST.path.length||!confirm('Delete this move and everything after it?'))return;const par=ST.path.length>1?ST.path[ST.path.length-2]:ST.ch.root,n=sCur();par.ch=par.ch.filter(c=>c!==n);save();sSet(ST.path.slice(0,-1))}
+function chSet(id,k,v){S.chs.find(c=>c.id===id)[k]=v;save();render()}
+function delCh(id){if(!confirm('Delete this chapter?'))return;S.chs=S.chs.filter(c=>c.id!==id);save();render()}
+function addCat(){const v=$('#newcat').value.trim();if(v&&!S.cats.includes(v)){S.cats.push(v);save();render()}}
+function newCh(){const name=prompt('Chapter name?');if(!name)return;const c={id:Math.random().toString(36).slice(2,9),name,cat:$('#icat').value,side:$('#isd').value,active:true,root:{f:START,ch:[]}};S.chs.push(c);save();openCh(c.id)}
+function doImport(){const cs=parsePGN($('#pgn').value);if(!cs.length)return toast('No valid chapters found in that PGN.');cs.forEach(c=>{c.side=$('#isd').value;c.cat=$('#icat').value;S.chs.push(c)});save();toast('Imported '+cs.length+' chapter(s)');render()}
+const exportLib=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='chess-library.json';a.click()};
+function importLib(f){if(!f)return;f.text().then(t=>{S=JSON.parse(t);save();render();toast('Library restored')})}
+function setGH(v){cfg.gh=v.trim();cfg.gist='';saveCfg();setSync('Connecting…');pull()}
+
+/* ---------- opening tree ---------- */
+function treeSVG(root,path){TREE=[];let leaf=0;const DX=106,DY=46,W=84;
+ const lay=(n,p,d,par)=>{const o={n,p,d,par,k:[]};TREE.push(o);n.ch.forEach(c=>o.k.push(lay(c,[...p,c],d+1,o)));o.y=o.k.length?(o.k[0].y+o.k[o.k.length-1].y)/2:leaf++;return o};
+ lay(root,[],0,null);
+ const on=new Set([root,...path]),cur=path.length?path[path.length-1]:root,X=o=>40+o.d*DX,Y=o=>30+o.y*DY,maxd=Math.max(...TREE.map(o=>o.d));
+ let e='',nd='';
+ TREE.forEach((o,i)=>{if(o.par){const a=o.par,x1=X(a)+W/2,y1=Y(a),x2=X(o)-W/2,y2=Y(o),m=(x1+x2)/2;e+=`<path d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" class="te${on.has(o.n)&&on.has(a.n)?' on':''}"/>`}
+  const lab=o.par?((o.d%2?(o.d+1)/2+'.':'')+o.n.san):'start';
+  nd+=`<g class="tn${on.has(o.n)?' on':''}${o.n===cur?' cur tcur':''}" data-x="${X(o)}" data-y="${Y(o)}" onclick="treeClick(${i})"><rect x="${X(o)-W/2}" y="${Y(o)-15}" width="${W}" height="30" rx="0"/><text x="${X(o)}" y="${Y(o)+5.5}" text-anchor="middle">${esc(lab)}</text>${o.n.n?`<text class="tl" x="${X(o)-W/2}" y="${Y(o)-21}">${esc(o.n.n.slice(0,26))}</text>`:''}</g>`});
+ return`<svg width="${40+maxd*DX+W}" height="${30+Math.max(leaf-1,0)*DY+30}">${e}${nd}</svg>`}
+function centerTree(){const b=$('#tree'),c=$('.tcur');if(b&&c){b.scrollLeft=+c.dataset.x-b.clientWidth/2;b.scrollTop=+c.dataset.y-b.clientHeight/2}}
+
+/* ---------- pages ---------- */
+function go(v){view=v;P=null;ST=null;G=new Chess();BS={};render()}
+function homeHTML(){const s=streaks();return`<div class="home"><div class="menu"><button class="big" onclick="go('practice')"><span class="t fit">Practice</span><span class="em">🎯</span></button><button class="big" onclick="go('study')"><span class="t fit">Study</span><span class="em">📖</span></button><button class="big" onclick="go('settings')"><span class="t fit">Settings</span><span class="em">⚙️</span></button></div>
+ <div class="cal"><div id="heat"></div><div class="fire">🔥 ${s.cur} day${s.cur===1?'':'s'}</div><small>Best streak: ${s.best} day${s.best===1?'':'s'}</small></div></div>`}
+function gamePanel(){let h='';
+ if(view==='practice'){h=`<h1>${esc(P&&P.name||'Practice')}</h1><p class="line">${esc(P?histText(G):'')||'&nbsp;'}</p><div class="stat">🔥<span>Current streak</span><b>${S.cs||0}</b></div><div class="stat">🔥<span>High score</span><b>${S.bs||0}</b></div><div class="sec">`;
+  h+=!P?`<h3>Practice as</h3><div class="pick"><button onclick="pStart('w')"><img alt="" src="${PIECE('w','p')}"><span class="t fit">White</span></button><button onclick="pStart('b')"><img alt="" src="${PIECE('b','p')}"><span class="t fit">Black</span></button></div>`
+   :P.done?`<p class="res ${P.missed?'bad':'ok'}">${P.missed?'Line marked incorrect.':'Line complete. Clean run!'}</p><div class="row"><button onclick="pStart('${P.side}')">Another line</button><button onclick="go('practice')">Switch side</button><button onclick="go('home')">Quit</button></div>`
+   :`<p>${P.missed?'You missed a move, so this line will count as incorrect.':'Clean so far.'}</p><button onclick="go('home')">Quit</button>`;return h+'</div>'}
+ const ch=ST.ch,cur=sCur(),L=leaves(ch.root);
+ return`<h1>${esc(lineName(ST.path)||ch.name)}</h1><p class="line">${esc(pathText(ST.path))||'Start position'}</p>
+ <div class="row"><button onclick="go('study')">Chapters</button><button class="${ST.edit?'on':''}" onclick="ST.edit=!ST.edit;render()">${ST.edit?'Editing':'Edit'}</button><button onclick="sPrev()" aria-label="Previous move">◀</button><button onclick="sNext()" aria-label="Next move">▶</button><button onclick="sSet([])">Restart</button></div>`
+ +(ST.edit?`<input type="text" value="${esc(ch.name)}" oninput="ST.ch.name=this.value;save()"><small>Play a move on the board to add a branch. Pick a move in the tree to name it.</small>`:'')
+ +`<div id="tree">${treeSVG(ch.root,ST.path)}</div>`
+ +(ST.path.length?(ST.edit?`<input type="text" placeholder="Opening or line name (shown above the line)" value="${esc(cur.n)}" oninput="sCur().n=this.value;save()"><textarea placeholder="Comment" oninput="sCur().c=this.value;save()">${esc(cur.c)}</textarea><button onclick="delNode()">Delete this move and what follows</button>`:(cur.c?`<p class="cm">${esc(cur.c)}</p>`:'')):'')
+ +`<div class="sec"><h3>Lines</h3>`+(L.length?L.map((p,i)=>`<div class="ln" onclick="openLine(${i})"><b>${esc(lineName(p))}</b> ${esc(pathText(p))}</div>`).join(''):'<small>No lines yet. Turn on Edit and play moves on the board.</small>')+'</div>'}
+function secSettings(){return`<h3>Sync with GitHub</h3><input type="password" placeholder="GitHub token (gist permission only)" value="${esc(cfg.gh)}" onchange="setGH(this.value)"><small id="sync">${esc(sync)}</small>
+ <h3>Lichess explorer token</h3><input type="password" placeholder="Lichess personal token" value="${esc(cfg.lichess)}" onchange="cfg.lichess=this.value.trim();saveCfg()"><small>Weights the opponent's replies by how often they're played on Lichess. Without it, replies are chosen evenly.</small>
+ <h3>Backup</h3><div class="row"><button onclick="exportLib()">Export library</button><input type="file" accept=".json" onchange="importLib(this.files[0])"></div>`}
+function secChapters(){return`<h3>Study</h3>`+S.cats.map(cat=>{const cs=S.chs.filter(c=>c.cat===cat);return`<h3>${esc(cat)} <small>${cs.length}</small></h3>`+cs.map(c=>`<div class="row"><input type="checkbox" title="Include in practice" ${c.active?'checked':''} onchange="chSet('${c.id}','active',this.checked)"><a onclick="openCh('${c.id}')">${esc(c.name)}</a><select onchange="chSet('${c.id}','side',this.value)"><option value="w" ${c.side==='w'?'selected':''}>White</option><option value="b" ${c.side==='b'?'selected':''}>Black</option></select><select onchange="chSet('${c.id}','cat',this.value)">${S.cats.map(x=>`<option ${x===c.cat?'selected':''}>${esc(x)}</option>`).join('')}</select><button onclick="delCh('${c.id}')" aria-label="Delete chapter">✕</button></div>`).join('')}).join('')
+ +`<h3>Add chapters</h3><textarea id="pgn" placeholder="Paste a PGN (one chapter or a whole study)"></textarea><div class="row">Side <select id="isd"><option value="w">White</option><option value="b">Black</option></select> Category <select id="icat">${S.cats.map(x=>`<option>${esc(x)}</option>`).join('')}</select><button onclick="doImport()">Import</button><button onclick="newCh()">New empty chapter</button></div>
+ <div class="row"><input type="text" id="newcat" placeholder="New category" style="width:auto;flex:1"><button onclick="addCat()">Add category</button></div>`}
+
+/* ---------- heatmap ---------- */
+function shiftM(n){HM+=n;if(HM<0){HM=11;HY--}if(HM>11){HM=0;HY++}heat()}
+function heat(){if(!$('#heat'))return;const cy=new Date().getFullYear(),years=new Set([HY,cy,cy-1,...Object.keys(S.log).map(k=>+k.slice(0,4))]);
+ const a=new Date(HY,HM,1),b=new Date(HY,HM+1,0);
+ let cells='';for(let i=0;i<a.getDay();i++)cells+='<i class="cell e"></i>';
+ for(const d=new Date(a);d<=b;d.setDate(d.getDate()+1)){const k=d.toLocaleDateString('en-CA'),L=S.log[k],n=L?L.p+Object.values(L.s).reduce((t,x)=>t+x.n,0):0;cells+=`<i class="cell l${n===0?0:n<2?1:n<4?2:n<7?3:4}" data-d="${k}"><span>${d.getDate()}</span></i>`}
+ const M=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ $('#heat').innerHTML=`<div class="hh"><h3>Calendar</h3><button onclick="shiftM(-1)" aria-label="Previous month">◀</button><select aria-label="Month" onchange="HM=+this.value;heat()">${M.map((m,i)=>`<option value="${i}" ${i===HM?'selected':''}>${m}</option>`).join('')}</select><select aria-label="Year" onchange="HY=+this.value;heat()">${[...years].sort().map(y=>`<option ${y===HY?'selected':''}>${y}</option>`).join('')}</select><button onclick="shiftM(1)" aria-label="Next month">▶</button></div><div class="wk"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div id="cells">${cells}</div>`}
+document.addEventListener('mouseover',e=>{const c=e.target.closest&&e.target.closest('.cell[data-d]'),t=$('#tip');if(!c){t.style.display='none';return}
+ const k=c.dataset.d,L=S.log[k];t.innerHTML=`<b>${k}</b><br>${L?`${L.p} practice${L.p===1?'':'s'} (${L.ok} correct)`:'No activity'}`+(L&&Object.keys(L.s).length?'<br>Studied:'+Object.values(L.s).map(x=>`<br>• ${esc(x.l)} ×${x.n}`).join(''):'');
+ const r=c.getBoundingClientRect();t.style.display='block';t.style.left=Math.max(4,Math.min(r.left,innerWidth-280))+'px';t.style.top=(r.bottom+6)+'px'});
+
+function render(){const pg=$('#page');$('#homebtn').style.display=view==='home'?'none':'';
+ if(view==='home')pg.innerHTML=homeHTML();
+ else if(view==='settings')pg.innerHTML=`<div class="card">${secSettings()}</div>`;
+ else if(view==='study'&&!ST)pg.innerHTML=`<div class="card">${secChapters()}</div>`;
+ else{pg.innerHTML=`<div class="game"><div id="board" class="board"></div><aside class="${view==='study'?'wide':''}">${gamePanel()}</aside></div>`;drawBoard();if(ST)centerTree()}
+ heat();fit()}
+function fit(){document.querySelectorAll('.fit').forEach(el=>{const b=el.closest('button');let fs=b.classList.contains('big')?Math.floor(b.clientHeight*.42):28;el.style.fontSize=fs+'px';while(el.scrollWidth>el.clientWidth+1&&fs>9){fs--;el.style.fontSize=fs+'px'}})}
+addEventListener('resize',fit);document.fonts&&document.fonts.ready.then(fit);
+render();pull();
+</script></body></html>
