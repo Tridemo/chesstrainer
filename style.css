@@ -183,11 +183,17 @@ h1 { margin: 0; font: 400 38px/1.2 var(--font-display); letter-spacing: .03em; }
    ========================================================== */
 @media (max-width: 900px) {
   header { padding: 14px 16px; }
-  .brand { font-size: 30px; gap: 14px; } .brand svg { width: 52px; height: 52px; }
-  .home { flex: none; grid-template-columns: 1fr; }
+  .brand { font-size: 30px; gap: 14px; }
+  .brand svg { width: 52px; height: 52px; }
+  .home { flex: none; grid-template-columns: minmax(0, 1fr); }   /* minmax(0,...) lets the column shrink below its content */
+  .menu { min-width: 0; }
   #cells { min-height: 340px; }
 }
+
 @media (max-width: 600px) {
+  :root { --board-size: calc(100vw - 24px); }                    /* board fills the phone width */
+  #page { overflow-x: hidden; }                                  /* safety net: never scroll sideways */
+
   header { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
   .brand { font-size: 22px; gap: 10px; }
   .brand svg { width: 40px; height: 40px; }
