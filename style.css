@@ -187,3 +187,24 @@ h1 { margin: 0; font: 400 38px/1.2 var(--font-display); letter-spacing: .03em; }
   .home { flex: none; grid-template-columns: 1fr; }
   #cells { min-height: 340px; }
 }
+@media (max-width: 600px) {
+  header { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
+  .brand { font-size: 22px; gap: 10px; }
+  .brand svg { width: 40px; height: 40px; }
+  .header-btn { padding: 8px 14px; font-size: 15px; }
+
+  .home { padding: 8px 14px 24px; gap: 20px; }
+  .big { height: 64px; padding: 0 18px; }
+  .big .em { font-size: 28px; }
+
+  .game { gap: 18px; padding: 8px 12px 40px; }
+  h1 { font-size: 28px; }
+  aside, aside.wide { width: 100%; }
+  #tree { height: 240px; }
+
+  .cal-head { flex-wrap: wrap; }
+  .cal-weekdays, #cells { gap: 4px; padding-left: 10px; padding-right: 10px; }
+  .cell span { font-size: 12px; top: 4px; left: 6px; }
+
+  .card { padding: 16px; }
+}
