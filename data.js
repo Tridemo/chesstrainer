@@ -60,7 +60,13 @@ async function ghFetch(url, options = {}) {
   if (!res.ok) throw new Error(data.message || 'GitHub error ' + res.status);
   return data;
 }
-const syncError = e => setSync(e instanceof TypeError ? 'Offline: saved on this device' : 'Sync failed: ' + e.message);
+// Turn GitHub's short error messages into something you can act on
+const SYNC_HINTS = {
+  'Not Found': 'GitHub says "Not Found". This almost always means the token is missing the gist permission. Make a new classic token with only the gist box ticked.',
+  'Bad credentials': 'GitHub says "Bad credentials". The token is wrong, expired, or has extra characters. Copy a fresh one.',
+  'Resource not accessible by personal access token': 'This looks like a fine-grained token, which cannot use gists. Make a classic token with the gist box ticked.',
+};
+const syncError = e => setSync(e instanceof TypeError ? 'Offline: saved on this device' : 'Sync failed: ' + (SYNC_HINTS[e.message] || e.message));
 
 async function pushToGist() {
   if (!cfg.gh || !cfg.gist) return;
