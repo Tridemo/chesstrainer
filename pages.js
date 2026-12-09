@@ -130,7 +130,12 @@ function chaptersHTML() {
 /* ---------- settings ---------- */
 function settingsHTML() {
   return `<h3>Sync with GitHub</h3>
-    <input type="password" placeholder="GitHub token (gist permission only)" value="${esc(cfg.gh)}" onchange="setGithubToken(this.value)">
+    <input type="password" id="ghtoken" placeholder="GitHub token (classic, gist permission only)" value="${esc(cfg.gh)}">
+    <div class="row">
+      <button onclick="setGithubToken($('#ghtoken').value)">Connect</button>
+      <button onclick="pullFromGist()">Sync now</button>
+      <button onclick="useGithubCopy()">Use GitHub's copy</button>
+    </div>
     <small id="sync">${esc(syncStatus)}</small>
     <h3>Lichess explorer token</h3>
     <input type="password" placeholder="Lichess personal token" value="${esc(cfg.lichess)}" onchange="setLichessToken(this.value)">
@@ -244,3 +249,4 @@ render();
 pullFromGist();
 addEventListener('resize', fitButtonText);
 if (document.fonts) document.fonts.ready.then(fitButtonText);
+document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) pushToGist(); });   // save before the tab/app is hidden

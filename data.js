@@ -36,8 +36,9 @@ function newLibrary() {
 const saveCfg = () => localStorage.setItem('chessCfg', JSON.stringify(cfg));
 
 /* ---------- saving + GitHub Gist sync ---------- */
-let saveTimer;
+let saveTimer, dirty = false;                                 // dirty = edits not yet sent to GitHub
 function save() {
+  dirty = true;
   S.updated = Date.now();
   localStorage.setItem('chessLib', JSON.stringify(S));
   clearTimeout(saveTimer);
@@ -52,60 +53,75 @@ function setSync(text) {
   if (el) el.textContent = text;
 }
 
+// Call the GitHub API; throws an Error carrying GitHub's own message if it refuses
+async function ghFetch(url, options = {}) {
+  const res = await fetch(url, { headers: ghHeaders(), ...options });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || 'GitHub error ' + res.status);
+  return data;
+}
+const syncError = e => setSync(e instanceof TypeError ? 'Offline: saved on this device' : 'Sync failed: ' + e.message);
+
 async function pushToGist() {
   if (!cfg.gh || !cfg.gist) return;
   try {
-    const res = await fetch('https://api.github.com/gists/' + cfg.gist, {
+    await ghFetch('https://api.github.com/gists/' + cfg.gist, {
       method: 'PATCH',
-      headers: ghHeaders(),
       body: JSON.stringify({ files: { [CONFIG.gistFile]: { content: JSON.stringify(S) } } }),
     });
-    setSync(res.ok ? 'Synced to GitHub' : 'Sync failed (' + res.status + ')');
+    dirty = false;
+    setSync('Synced to GitHub');
   } catch (e) {
-    setSync('Offline: saved on this device');
+    syncError(e);
   }
 }
 
-async function pullFromGist() {
+const libraryIsEmpty = lib => !lib.chs.length && !Object.keys(lib.log).length;
+
+// Load the library from GitHub. Keeps whichever copy is newer, unless `force` is true.
+// A device with an empty library always takes GitHub's copy.
+async function pullFromGist(force = false) {
   if (!cfg.gh) return;
   try {
     let id = cfg.gist;
 
     if (!id) {  // look for an existing library gist on this GitHub account
-      const list = await (await fetch('https://api.github.com/gists?per_page=100', { headers: ghHeaders() })).json();
-      const found = Array.isArray(list) && list.find(g => g.files && g.files[CONFIG.gistFile]);
+      const list = await ghFetch('https://api.github.com/gists?per_page=100');
+      const found = list.find(g => g.files && g.files[CONFIG.gistFile]);
       if (found) id = cfg.gist = found.id;
     }
 
-    if (id) {   // load it and keep whichever copy is newer
-      const gist = await (await fetch('https://api.github.com/gists/' + id, { headers: ghHeaders() })).json();
+    if (id) {
+      const gist = await ghFetch('https://api.github.com/gists/' + id);
       const file = gist.files && gist.files[CONFIG.gistFile];
-      if (file) {
+      if (!file) {
+        await pushToGist();                                  // gist exists but the file is gone: re-upload
+      } else {
         const remote = JSON.parse(file.content);
-        if (remote.updated > S.updated) {
+        if (force || remote.updated > S.updated || libraryIsEmpty(S)) {
           S = remote;
           localStorage.setItem('chessLib', JSON.stringify(S));
+          dirty = false;
         } else if (remote.updated < S.updated) {
-          pushToGist();
+          await pushToGist();                                // this device has newer edits
         }
       }
     } else {    // first device ever: create the private gist
-      const res = await fetch('https://api.github.com/gists', {
+      const gist = await ghFetch('https://api.github.com/gists', {
         method: 'POST',
-        headers: ghHeaders(),
         body: JSON.stringify({
           description: 'Chess trainer library',
           public: false,
           files: { [CONFIG.gistFile]: { content: JSON.stringify(S) } },
         }),
       });
-      cfg.gist = (await res.json()).id;
+      cfg.gist = gist.id;
     }
 
     saveCfg();
     setSync('Synced to GitHub');
   } catch (e) {
-    setSync('Offline: saved on this device');
+    syncError(e);
   }
   if (view === 'home' || view === 'settings') render();
 }

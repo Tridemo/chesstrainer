@@ -148,6 +148,10 @@ function setGithubToken(value) {
   pullFromGist();
 }
 
+function useGithubCopy() {
+  if (confirm("Replace this device's library with the copy on GitHub?")) pullFromGist(true);
+}
+
 function setLichessToken(value) {
   cfg.lichess = value.trim();
   saveCfg();
