@@ -4,30 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess Trainer</title>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;600;700&family=Lora:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header><h1>Chess Trainer</h1></header>
 
 <main id="home" class="cols">
-  <section>
-    <h2>Today</h2>
-    <p id="today"></p>
-    <p id="due"></p>
-    <button data-view="study">Study</button>
-    <button class="go" data-view="play">Start practice game</button>
-  </section>
-  <section>
+  <nav aria-label="Sections">
+    <button class="nav go" data-view="play"><b>Practice</b><span id="today"></span></button>
+    <button class="nav" data-view="study"><b>Study</b><span id="due"></span></button>
+    <button class="nav" data-view="library"><b>Library</b><span>Opening packages and past games</span></button>
+    <button class="nav" data-view="settings"><b>Settings</b><span>Theme, board, pieces and sync</span></button>
+  </nav>
+  <section class="panel">
     <div><span id="streak">0</span> day streak</div>
     <div class="row"><label>Year <select id="year"></select></label></div>
     <div id="heat"></div>
     <p id="detail" class="dim">Tap or hover a day to see it.</p>
-    <div class="row">
-      <button data-view="play">Practice</button>
-      <button data-view="study">Study</button>
-      <button data-view="library">Library</button>
-    </div>
+  </section>
+</main>
+
+<main id="settings" hidden>
+  <button data-view="home">Back to home</button>
+  <h2>Settings</h2>
+  <fieldset id="set-theme" class="row"><legend>App theme</legend></fieldset>
+  <fieldset id="set-board" class="row"><legend>Board theme</legend></fieldset>
+  <fieldset id="set-pieces" class="row"><legend>Piece set</legend></fieldset>
     <details>
       <summary>Sync and backup</summary>
       <p class="dim">Use a GitHub token with only the gist scope. Leave the Gist ID empty on your first device, then copy it to the others.</p>
@@ -39,7 +42,6 @@
       </div>
       <p id="syncMsg" class="dim" aria-live="polite"></p>
     </details>
-  </section>
 </main>
 
 <main id="play" hidden>
@@ -52,6 +54,7 @@
     <button id="rev">Review last game</button>
   </div>
   <p id="status" aria-live="polite">Choose your settings and start a game.</p>
+  <p id="playName" class="opening" aria-live="polite"></p>
   <div id="board" class="board"></div>
   <p id="moves" class="dim"></p>
   <div id="list" class="list"></div>
@@ -82,6 +85,7 @@
     <select id="egPick" aria-label="Endgame"></select><button id="dEnd">Endgame</button>
   </div>
   <p id="studyMsg" aria-live="polite"></p>
+  <p id="studyName" class="opening" aria-live="polite"></p>
   <div id="studyBoard" class="board"></div>
 </main>
 
@@ -98,6 +102,7 @@
     <h2 id="edTitle"></h2>
     <div class="row"><button id="edDetails">Edit details</button><select id="edChapter" aria-label="Line set"></select></div>
     <p id="edPath"></p>
+    <p id="edOpening" class="opening"></p>
     <div id="edBoard" class="board"></div>
     <div class="row"><button id="edBack">Back a move</button><button id="edMain">Make main line</button><button id="edDelete">Delete move</button></div>
     <div id="edKids" class="row"></div>
@@ -131,7 +136,7 @@
 <script>
 /* Startup check: if the app can't start, say why on screen */
 (() => {
-  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','study.js','styles.css'];
+  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','openings.js','openings-data.js','study.js','styles.css'];
   let error = '';
   addEventListener('error', e => { if (e.message) error = e.message; });
   setTimeout(async () => {

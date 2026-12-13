@@ -2,6 +2,8 @@
 // Tunable numbers live in config.js. See README.md for the file map.
 import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
 import {review,analyse} from './review.js';
+import {openingName,packageNames} from './openings.js';
+import {pieceUrl} from './settings.js';
 import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js';
 import {repertoireReply} from './packages.js';
 import {initLibrary} from './library.js';
@@ -51,7 +53,7 @@ async function home(){
 $('year').onchange=home;
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
   study.stop();drills.stop();
-  for(const v of ['home','play','study','library']) $(v).hidden=v!==b.dataset.view;
+  for(const v of ['home','play','study','library','settings']) $(v).hidden=v!==b.dataset.view;
   home();
   if(b.dataset.view==='library') library.open().catch(e=>$('edMsg').textContent=`Library failed: ${e.message}`);
   if(b.dataset.view==='study') study.start().catch(e=>$('studyMsg').textContent=`Study failed: ${e.message}`);
@@ -62,7 +64,7 @@ const study=initStudy({Chess,db,drawBoard,
   onChange:()=>{home();runSync()}});
 
 function show_(view){
-  for(const v of ['home','play','study','library']) $(v).hidden=v!==view;
+  for(const v of ['home','play','study','library','settings']) $(v).hidden=v!==view;
 }
 const library=initLibrary({Chess,db,drawBoard,onChange:()=>{home();runSync()},
   openReview:g=>{show_('play');openReview(g)}});
@@ -93,13 +95,21 @@ function drawBoard(el,chess,me,sel,marks,onClick){
     const sq=f+r, p=chess.get(sq), b=document.createElement('button');
     b.className=[('abcdefgh'.indexOf(f)+r)%2?'d':'',sq===sel?'sel':'',hints.includes(sq)?'hint':'',marks[sq]??''].join(' ');
     b.setAttribute('aria-label',sq+(p?` ${p.color==='w'?'white':'black'} ${p.type}`:''));
-    if(p){const img=new Image();img.alt='';img.src=`https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/${p.color}${p.type.toUpperCase()}.svg`;b.append(img)}
+    if(p){const img=new Image();img.alt='';img.dataset.piece=p.color+p.type.toUpperCase();img.src=pieceUrl(img.dataset.piece);b.append(img)}
+    // Coordinates follow the view: files/ranks are already reversed for Black
+    const label=(cls,text)=>{const s=document.createElement('span');s.className='coord '+cls;s.textContent=text;s.setAttribute('aria-hidden','true');b.append(s)};
+    if(f===files[0]) label('rank',r);
+    if(r===ranks[7]) label('file',f);
     b.onclick=()=>onClick(sq,hints);
     return b;
   })));
 }
 
+let customNames=new Map();
+const refreshNames=()=>packageNames(Chess,db).then(n=>{customNames=n;draw()}).catch(()=>{});
+
 function draw(marks={}){
+  $('playName').textContent=openingName(chess.history({verbose:true}).map(m=>({fen:m.after})),customNames);
   drawBoard($('board'),chess,me,sel,marks,click);
   $('moves').textContent=chess.pgn();
 }
@@ -186,12 +196,14 @@ $('new').onclick=()=>{
   $('status').textContent='Your move.';
   draw();
   loadMaia().catch(()=>{});
+  refreshNames();
   if(me==='b') bot();
 };
 $('end').onclick=finish;
 
 /* Review */
 function show(r){
+  const pgn=chess.pgn(); // the reviewed game
   $('status').textContent=`Accuracy ${r.accuracy}%. Tap a move: red is what you played, green is better.`;
   const flagged=r.moves.filter(m=>m.drop>=5||m.label==='Great');
   const count=l=>r.moves.filter(m=>m.label===l).length;
@@ -201,7 +213,9 @@ function show(r){
     const b=document.createElement('button');
     b.textContent=`${m.number}. ${m.san}: ${m.label}. ${m.text}`;
     b.onclick=()=>{
-      chess=new Chess(m.fen);sel=null;
+      // Step back from the end of the game, so the opening name matches this move
+      chess=new Chess();chess.loadPgn(pgn);sel=null;
+      while(chess.history().length&&chess.fen()!==m.fen) chess.undo();
       draw(m.drop?{[m.from]:'bad',[m.to]:'bad',[m.best.from]:'best',[m.best.to]:'best'}:{[m.from]:'best',[m.to]:'best'});
       $('board').scrollIntoView({behavior:'smooth'});
     };
@@ -228,7 +242,7 @@ async function openReview(game){
       runSync();
     }
     await addMistakes(db,r,game.color);
-    if(id===gameId){chess=new Chess();chess.loadPgn(game.pgn);draw();show(r)}
+    if(id===gameId){chess=new Chess();chess.loadPgn(game.pgn);await refreshNames();show(r)}
   }catch(e){if(id===gameId) $('status').textContent=`Review failed: ${e.message}`}
 };
 /* Sync */

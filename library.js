@@ -1,6 +1,7 @@
 // Library screen: package grid, create/edit dialog, move-tree editor, game archive.
 import { parseTrees, addMove, writePgn } from './pgn.js';
 import { getPackages, savePackage } from './packages.js';
+import { openingName } from './openings.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -105,6 +106,9 @@ export function initLibrary({ Chess, db, drawBoard, openReview, onChange }) {
     });
     const path = [];
     for (let n = node; n.parent; n = n.parent) path.unshift(n.san);
+    const steps = [];
+    for (let n = node; n.parent; n = n.parent) steps.unshift(n);
+    $('edOpening').textContent = openingName(steps);
     $('edPath').textContent = path.join(' ') || 'Start position. Make moves on the board to add them.';
     $('edKids').replaceChildren(...node.kids.map((k, i) => el('button', {
       textContent: `${k.san} (${i ? 'side' : 'main'}) ${k.name ?? ''}`,
@@ -116,7 +120,7 @@ export function initLibrary({ Chess, db, drawBoard, openReview, onChange }) {
   $('edDetails').onclick = () => openForm(pkg);
   $('edChapter').onchange = () => { node = roots[$('edChapter').value]; sel = null; show(); };
   $('edBack').onclick = () => { node = node.parent ?? node; sel = null; show(); };
-  $('opName').onchange = () => { node.name = $('opName').value.trim(); };
+  $('opName').onchange = () => { node.name = $('opName').value.trim(); show(); };
   $('opNote').onchange = () => { node.note = $('opNote').value.trim(); };
   $('edMain').onclick = () => {
     const kids = node.parent?.kids;

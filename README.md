@@ -10,3 +10,5 @@
 | study.js / drills.js | spaced repetition / mistake and endgame drills |
 | review.js / maia.js | Stockfish review / human-like bot |
 | db.js / pgn.js | storage and Gist sync / PGN reading and writing |
+| settings.js | theme, board and piece presets |
+| openings.js / openings-data.js | opening name display |

@@ -3,6 +3,7 @@ import { createEmptyCard, fsrs, Rating } from 'https://cdn.jsdelivr.net/npm/ts-f
 
 import { parseTrees } from './pgn.js';
 import { getPackages } from './packages.js';
+import { openingName, packageNames } from './openings.js';
 
 const posKey = fen => fen.split(' ').slice(0, 4).join(' ');
 
@@ -29,7 +30,7 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
         for (const moves of parseLines(Chess, pgn)) {
           const color = p.color[0];
           const mine = moves.filter(m => m.before.split(' ')[1] === color);
-          const name = [p.title, moves.findLast(m => m.name)?.name].filter(Boolean).join(': ');
+          const name = p.title;
           if (mine.length) out.push({ name, color, moves, mine });
         }
     return out;
@@ -43,6 +44,7 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
   }
 
   async function start() {
+    custom = await packageNames(Chess, db);
     const lines = await allLines(), now = Date.now();
     if (!lines.length) { line = null; $('studyBoard').replaceChildren(); say('No active lines. Turn on a package in the Library.'); return; }
     for (const l of lines) {
@@ -84,7 +86,10 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
     if (id === run) next();
   }
 
+  let custom = new Map();
+
   function draw() {
+    $('studyName').textContent = openingName(line.moves.slice(0, step), custom);
     const want = line.moves[step];
     const marks = misses && want ? { [want.from]: 'best', ...(misses > 1 ? { [want.to]: 'best' } : {}) } : {};
     drawBoard($('studyBoard'), chess, color, sel, marks, click);
@@ -122,5 +127,5 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
     await grade(cardId(color, want.before), ok);
   }
 
-  return { start, dueCount, stop: () => { run++; line = null; } };
+  return { start, dueCount, stop: () => { run++; line = null; $('studyName').textContent = ''; } };
 }
