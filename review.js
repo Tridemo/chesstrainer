@@ -1,5 +1,5 @@
 // Stockfish game review: accuracy, move labels and rule-based explanations.
-import { REVIEW } from './config.js?v=4';
+import { REVIEW } from './config.js?v=7';
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 export const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);

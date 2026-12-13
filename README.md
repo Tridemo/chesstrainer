@@ -12,3 +12,4 @@
 | db.js / pgn.js | storage and Gist sync / PGN reading and writing |
 | settings.js | theme, board and piece presets |
 | openings.js / openings-data.js | opening name display |
+| sync.js | GitHub Gist cloud sync |

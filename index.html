@@ -5,46 +5,54 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess Trainer</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;600;700&family=Lora:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
-<header><h1>Chess Trainer</h1></header>
+<header>
+  <!-- Logo: a pawn in crosshairs, colored by the current theme -->
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="var(--brass)" stroke-width="3" stroke-linecap="round">
+    <circle cx="32" cy="32" r="23"/><path d="M32 2v12M32 50v12M2 32h12M50 32h12"/>
+    <g fill="var(--brass)" stroke="none"><circle cx="32" cy="23" r="6"/><path d="M26 29h12v3h-3l3 11h-12l3-11h-3zM22 44h20v5H22z"/></g>
+  </svg>
+  <h1>CHESSTRAINER</h1>
+</header>
 
 <main id="home" class="cols">
   <nav aria-label="Sections">
-    <button class="nav go" data-view="play"><b>Practice</b></button>
-    <button class="nav" data-view="study"><b>Study</b></button>
-    <button class="nav" data-view="library"><b>Library</b></button>
-    <button class="nav" data-view="settings"><b>Settings</b></button>
+    <button class="nav go" data-view="play"><span aria-hidden="true">🎯</span> PRACTICE</button>
+    <button class="nav" data-view="study"><span aria-hidden="true">🎓</span> STUDY</button>
+    <button class="nav" data-view="library"><span aria-hidden="true">📚</span> LIBRARY</button>
+    <button class="nav" data-view="settings"><span aria-hidden="true">⚙️</span> SETTINGS</button>
   </nav>
-  <section class="panel">
-    <div><span id="streak">0</span> day streak</div>
-    <p id="today"></p>
-    <p id="due"></p>
-    <div class="row"><label>Year <select id="year"></select></label></div>
-    <div id="heat"></div>
-    <p id="detail" class="dim">Tap or hover a day to see it.</p>
+  <section class="side">
+    <p class="streak"><span id="streak">0</span> STREAK</p>
+    <div class="panel">
+      <div class="monthbar">
+        <button id="prevMonth" aria-label="Previous month">‹</button>
+        <h2 id="month" aria-live="polite"></h2>
+        <button id="nextMonth" aria-label="Next month">›</button>
+      </div>
+      <div id="heat"></div>
+      <p id="detail" class="dim" aria-live="polite"></p>
+    </div>
   </section>
 </main>
 
 <main id="settings" hidden>
   <button data-view="home">Back to home</button>
   <h2>Settings</h2>
-  <p class="dim">App version 4</p>
+  <p class="dim">App version 7</p>
   <fieldset id="set-theme" class="row"><legend>App theme</legend></fieldset>
   <fieldset id="set-board" class="row"><legend>Board theme</legend></fieldset>
   <fieldset id="set-pieces" class="row"><legend>Piece set</legend></fieldset>
-    <details>
-      <summary>Sync and backup</summary>
-      <p class="dim">Use a GitHub token with only the gist scope. Leave the Gist ID empty on your first device, then copy it to the others.</p>
-      <div class="row">
-        <input id="gh" type="password" aria-label="GitHub token" placeholder="GitHub token" autocomplete="off">
-        <input id="gist" aria-label="Gist ID" placeholder="Gist ID">
-        <button id="sync">Sync now</button>
-        <button id="export">Export backup</button>
-      </div>
-      <p id="syncMsg" class="dim" aria-live="polite"></p>
-    </details>
+    <fieldset class="syncbox">
+      <legend>Cloud Sync (GitHub Gist)</legend>
+      <p class="dim">Use a classic token with only the gist scope. Leave the Gist ID empty to find or create your backup. A secret Gist is unlisted, so anyone with its link can read it.</p>
+      <div class="row"><input id="gh" type="password" aria-label="GitHub token" placeholder="GitHub token" autocomplete="off"><button id="show">Show</button></div>
+      <div class="row"><input id="gist" aria-label="Gist ID (optional)" placeholder="Gist ID (optional)"></div>
+      <div class="row"><button class="go" id="connect">Save &amp; Connect</button><button id="sync">Sync Now</button><button id="disconnect">Disconnect</button><button id="export">Export backup</button></div>
+      <p id="syncMsg" class="dim" role="status"></p>
+    </fieldset>
 </main>
 
 <main id="play" hidden>
@@ -139,7 +147,7 @@
 <script>
 /* Startup check: if the app can't start, say why on screen */
 (() => {
-  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','openings.js','openings-data.js','study.js','styles.css'];
+  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','sync.js','openings.js','openings-data.js','study.js','styles.css'];
   let error = '';
   addEventListener('error', e => { if (e.message) error = e.message; });
   setTimeout(async () => {
@@ -155,6 +163,6 @@
   }, 6000);
 })();
 </script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

@@ -1,16 +1,17 @@
 // App entry point. Sections: homepage, practice game, review, sync.
 // Tunable numbers live in config.js. See README.md for the file map.
 import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
-import {review,analyse} from './review.js?v=4';
-import {openingName,packageNames} from './openings.js?v=4';
-import {pieceUrl} from './settings.js?v=4';
-import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=4';
-import {repertoireReply} from './packages.js?v=4';
-import {initLibrary} from './library.js?v=4';
-import {initDrills,addMistakes,dueMistakes,polish} from './drills.js?v=4';
-import {initStudy} from './study.js?v=4';
-import {db,addPoint,addGame,migrate,sync,exportFile} from './db.js?v=4';
-import {maiaMove,loadMaia} from './maia.js?v=4';
+import {review,analyse} from './review.js?v=7';
+import {openingName,packageNames} from './openings.js?v=7';
+import {pieceUrl,reloadSettings} from './settings.js?v=7';
+import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=7';
+import {repertoireReply} from './packages.js?v=7';
+import {initLibrary} from './library.js?v=7';
+import {initDrills,addMistakes,polish} from './drills.js?v=7';
+import {initStudy} from './study.js?v=7';
+import {initSync,markChanged} from './sync.js?v=7';
+import {db,addPoint,addGame,migrate,exportFile} from './db.js?v=7';
+import {maiaMove,loadMaia} from './maia.js?v=7';
 window.appReady=true; // tells the startup check in index.html that all files loaded
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -18,6 +19,9 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('status
 const key=d=>d.toLocaleDateString('en-CA');
 
 /* Homepage: activity is {date:{points,games}} */
+let shown=new Date(new Date().getFullYear(),new Date().getMonth(),1); // month on screen
+const changeMonth=step=>{$('detail').textContent='';shown=new Date(shown.getFullYear(),shown.getMonth()+step,1);home()};
+
 async function home(){
   const log={};
   for(const r of await db.activity.toArray()){
@@ -27,30 +31,29 @@ async function home(){
     if(r.kind==='line') e.lines=(e.lines??0)+1;
   }
   const now=new Date(), d=new Date(now);
-  Promise.all([study.dueCount(),dueMistakes(db)]).then(([n,m])=>$('due').textContent=`${n} opening positions and ${m.length} mistake drills due.`);
-  const have=new Set([...$('year').options].map(o=>+o.value));
-  for(const y of [now.getFullYear(),...Object.keys(log).map(k=>+k.slice(0,4))])
-    if(!have.has(y)){have.add(y);$('year').add(new Option(y,y))}
   d.setHours(12,0,0,0);
   if(!log[key(d)]) d.setDate(d.getDate()-1);
   let n=0;
   while(log[key(d)]){n++;d.setDate(d.getDate()-1)}
   $('streak').textContent=n;
-  const t=log[key(now)];
-  $('today').textContent=t?`${t.points} points today.`:'No points yet today. One finished game earns 5.';
-  const year=+$('year').value, c=new Date(year,0,1,12);
-  $('heat').replaceChildren();
-  for(let i=0;i<c.getDay();i++) $('heat').append(document.createElement('span'));
-  while(c.getFullYear()===year){
-    const e=log[key(c)]||{points:0,games:0}, p=e.points, el=document.createElement('i');
+  // One month, Sunday first
+  const year=shown.getFullYear(), month=shown.getMonth();
+  $('month').textContent=shown.toLocaleDateString('en-US',{month:'long',year:'numeric'}).toUpperCase();
+  const cells=[...'SMTWTFS'].map(t=>Object.assign(document.createElement('b'),{textContent:t}));
+  for(let i=0;i<shown.getDay();i++) cells.push(document.createElement('span'));
+  for(let day=1;day<=new Date(year,month+1,0).getDate();day++){
+    const date=new Date(year,month,day,12), e=log[key(date)]||{points:0,games:0}, p=e.points;
+    const el=document.createElement('i');
+    el.textContent=day;
     el.dataset.l=p>=20?4:p>=10?3:p>=5?2:p?1:0;
-    el.title=`${c.toDateString()}: ${p} points, ${e.games} games, ${e.lines??0} lines`;
+    el.title=`${date.toDateString()}: ${p} points, ${e.games} games, ${e.lines??0} lines`;
     el.onclick=el.onmouseenter=()=>$('detail').textContent=el.title;
-    $('heat').append(el);
-    c.setDate(c.getDate()+1);
+    cells.push(el);
   }
+  $('heat').replaceChildren(...cells);
 }
-$('year').onchange=home;
+$('prevMonth').onclick=()=>changeMonth(-1);
+$('nextMonth').onclick=()=>changeMonth(1);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
   study.stop();drills.stop();
   for(const v of ['home','play','study','library','settings']) $(v).hidden=v!==b.dataset.view;
@@ -61,15 +64,15 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
 
 const study=initStudy({Chess,db,drawBoard,
   addPoint:kind=>addPoint(kind,key(new Date())),
-  onChange:()=>{home();runSync()}});
+  onChange:()=>{home()}});
 
 function show_(view){
   for(const v of ['home','play','study','library','settings']) $(v).hidden=v!==view;
 }
-const library=initLibrary({Chess,db,drawBoard,onChange:()=>{home();runSync()},
+const library=initLibrary({Chess,db,drawBoard,onChange:()=>{home()},
   openReview:g=>{show_('play');openReview(g)}});
 const drills=initDrills({Chess,db,drawBoard,stopStudy:()=>study.stop(),
-  addPoint:kind=>addPoint(kind,key(new Date())),onChange:()=>{home();runSync()}});
+  addPoint:kind=>addPoint(kind,key(new Date())),onChange:()=>{home()}});
 $('dOpen').onclick=()=>{drills.stop();study.start()};
 $('dMist').onclick=drills.mistakes;
 $('dEnd').onclick=drills.endgame;
@@ -83,7 +86,7 @@ $('llmModel').onchange=$('llmKey').onchange=saveLlm;
 let chess=new Chess(), me='w', sel=null, over=true, inBook=true, gameId=0;
 $('elo').value=load('ct_elo',1200);
 $('eloOut').textContent=$('elo').value;
-$('elo').oninput=()=>{$('eloOut').textContent=$('elo').value;save('ct_elo',+$('elo').value)};
+$('elo').oninput=()=>{$('eloOut').textContent=$('elo').value;save('ct_elo',+$('elo').value);markChanged()};
 $('token').value=load('ct_token','');
 $('token').onchange=()=>save('ct_token',$('token').value.trim());
 
@@ -182,7 +185,7 @@ function finish(){
   const counts=chess.history().length>=MIN_PLIES||chess.isCheckmate();
   if(counts){
     addGame({date:new Date().toISOString(),color:me,elo:+$('elo').value,pgn:chess.pgn()},key(new Date()))
-      .then(()=>{home();runSync()})
+      .then(()=>{home()})
       .catch(()=>$('status').textContent='Could not save this game. Browser storage is full or blocked.');
   }
   $('status').textContent=(chess.isCheckmate()?'Checkmate. ':'Game finished. ')+(counts?'Saved, +5 points.':'Under 10 moves each, so no points.');
@@ -239,33 +242,19 @@ async function openReview(game){
       const url=$('preset').value.split('|')[0];
       if(url) await polish(r,{url,model:$('llmModel').value,key:$('llmKey').value}).catch(()=>{});
       await db.reviews.put(r);
-      runSync();
     }
     await addMistakes(db,r,game.color);
     if(id===gameId){chess=new Chess();chess.loadPgn(game.pgn);await refreshNames();show(r)}
   }catch(e){if(id===gameId) $('status').textContent=`Review failed: ${e.message}`}
 };
 /* Sync */
-let syncing=false;
-async function runSync(){
-  const token=load('ct_gh','');
-  if(!token||syncing) return;
-  syncing=true;$('syncMsg').textContent='Syncing…';
-  try{
-    const id=await sync(token,load('ct_gist',''));
-    save('ct_gist',id);$('gist').value=id;
-    $('syncMsg').textContent=`Synced at ${new Date().toLocaleTimeString()}.`;
-    await home();
-  }catch(e){$('syncMsg').textContent=`Sync failed: ${e.message}. Your data is still on this device.`}
-  syncing=false;
-}
-$('gh').value=load('ct_gh','');
-$('gist').value=load('ct_gist','');
-$('gh').onchange=()=>save('ct_gh',$('gh').value.trim());
-$('gist').onchange=()=>save('ct_gist',$('gist').value.trim());
-$('sync').onclick=runSync;
 $('export').onclick=exportFile;
 draw();
 await migrate(key);
 await home();
-runSync();
+initSync(()=>{ // newer data arrived from another device
+  reloadSettings();
+  $('elo').value=load('ct_elo',1200);$('eloOut').textContent=$('elo').value;
+  home();refreshNames();
+  if(!$('library').hidden&&$('editor').hidden) library.open();
+});

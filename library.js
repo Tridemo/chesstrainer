@@ -1,8 +1,8 @@
 // Library screen: package grid, create/edit dialog, move-tree editor, game archive.
-import { parseTrees, addMove, writePgn } from './pgn.js?v=4';
-import { getPackages, savePackage } from './packages.js?v=4';
-import { openingName } from './openings.js?v=4';
-import { pieceUrl } from './settings.js?v=4';
+import { parseTrees, addMove, writePgn } from './pgn.js?v=7';
+import { getPackages, savePackage } from './packages.js?v=7';
+import { openingName } from './openings.js?v=7';
+import { pieceUrl } from './settings.js?v=7';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {

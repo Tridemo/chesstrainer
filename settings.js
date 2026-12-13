@@ -43,9 +43,21 @@ for (const [key, list] of Object.entries(LISTS))
       settings[key] = id;
       try { localStorage.setItem('ct_settings', JSON.stringify(settings)); } catch {}
       apply();
+      dispatchEvent(new Event('ct-prefs')); // tells sync.js
     };
     const wrap = document.createElement('label');
     wrap.append(input, ' ' + label);
     document.getElementById('set-' + key).append(wrap);
   }
 apply();
+
+// Re-read saved settings (used after a sync)
+export function reloadSettings() {
+  try { Object.assign(settings, JSON.parse(localStorage.getItem('ct_settings'))); } catch {}
+  for (const k in LISTS) {
+    if (!LISTS[k][settings[k]]) settings[k] = Object.keys(LISTS[k])[0];
+    const box = document.querySelector(`input[name="${k}"][value="${settings[k]}"]`);
+    if (box) box.checked = true;
+  }
+  apply();
+}

@@ -2,7 +2,7 @@
 // Stored in the `repertoires` table so Gist sync keeps working.
 /** @typedef {{id:string, title:string, color:'white'|'black', description:string,
  *   imageUrl:string, isActive:boolean, lines:string[], updated:string, deleted?:boolean}} OpeningPackage */
-import { parseLines } from './study.js?v=4';
+import { parseLines } from './study.js?v=7';
 
 export const positionKey = fen => fen.split(' ').slice(0, 4).join(' ');
 
