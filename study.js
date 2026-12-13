@@ -2,9 +2,8 @@
 import { createEmptyCard, fsrs, Rating } from 'https://cdn.jsdelivr.net/npm/ts-fsrs@4.7.0/+esm';
 
 import { parseTrees } from './pgn.js';
+import { getPackages } from './packages.js';
 
-const SAMPLE = { id: 'sample', name: 'Sample: Vienna Gambit', color: 'w',
-  pgn: '1. e4 e5 2. Nc3 Nf6 3. f4 d5 4. fxe5 Nxe4 5. Nf3 Be7 6. d4 *' };
 const posKey = fen => fen.split(' ').slice(0, 4).join(' ');
 
 export function parseLines(Chess, pgn) {
@@ -22,18 +21,17 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
   let queue = [], line, step, misses, sel, chess, color, graded, run = 0;
   const say = t => { $('studyMsg').textContent = t; };
   const cardId = (col, fen) => col + '|' + posKey(fen);
-  const repertoires = async () => {
-    const own = (await db.repertoires.toArray()).filter(r => !r.deleted);
-    return own.length ? own : [SAMPLE];
-  };
-
+  // Every line from packages that are switched on
   async function allLines() {
     const out = [];
-    for (const r of await repertoires())
-      for (const moves of parseLines(Chess, r.pgn)) {
-        const mine = moves.filter(m => m.before.split(' ')[1] === r.color);
-        if (mine.length) out.push({ name: [r.name, moves.findLast(m => m.name)?.name].filter(Boolean).join(': '), color: r.color, moves, mine });
-      }
+    for (const p of (await getPackages(db)).filter(p => p.isActive))
+      for (const pgn of p.lines)
+        for (const moves of parseLines(Chess, pgn)) {
+          const color = p.color[0];
+          const mine = moves.filter(m => m.before.split(' ')[1] === color);
+          const name = [p.title, moves.findLast(m => m.name)?.name].filter(Boolean).join(': ');
+          if (mine.length) out.push({ name, color, moves, mine });
+        }
     return out;
   }
 
@@ -46,6 +44,7 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
 
   async function start() {
     const lines = await allLines(), now = Date.now();
+    if (!lines.length) { line = null; $('studyBoard').replaceChildren(); say('No active lines. Turn on a package in the Library.'); return; }
     for (const l of lines) {
       const cards = await db.cards.bulkGet(l.mine.map(m => cardId(l.color, m.before)));
       // new positions count as one day overdue
@@ -55,7 +54,6 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
     queue = (due.length ? due : lines).sort((a, b) => b.overdue - a.overdue);
     graded = new Set();
     next(due.length ? '' : 'Nothing is due, so this is extra practice. ');
-    await list();
   }
 
   function next(prefix = '') {
@@ -123,31 +121,6 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
     advance();
     await grade(cardId(color, want.before), ok);
   }
-
-  async function list() {
-    const own = (await repertoires()).filter(r => r.id !== 'sample');
-    $('reps').replaceChildren(...own.map(r => {
-      const b = document.createElement('button');
-      b.textContent = `Remove ${r.name} (${r.color === 'w' ? 'White' : 'Black'})`;
-      b.onclick = async () => {
-        await db.repertoires.update(r.id, { deleted: true, updated: new Date().toISOString() });
-        onChange(); start();
-      };
-      return b;
-    }));
-  }
-
-  $('import').onclick = async () => {
-    const pgn = $('pgn').value.trim();
-    try {
-      if (!parseLines(Chess, pgn).length) throw new Error('no moves found');
-    } catch (e) { say('Could not import: ' + e.message); return; }
-    const name = $('repName').value.trim() || pgn.match(/\[Event "([^":]+)/)?.[1] || 'My repertoire';
-    await db.repertoires.put({ id: crypto.randomUUID(), name, pgn, color: $('repColor').value,
-      updated: new Date().toISOString() });
-    $('pgn').value = '';
-    onChange(); start();
-  };
 
   return { start, dueCount, stop: () => { run++; line = null; } };
 }

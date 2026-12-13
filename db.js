@@ -1,3 +1,4 @@
+import { POINTS } from './config.js';
 // Local database (IndexedDB) and Gist sync. Rows are append-only, merged by id.
 import Dexie from 'https://cdn.jsdelivr.net/npm/dexie@4.0.8/+esm';
 
@@ -7,13 +8,13 @@ db.version(2).stores({ reviews: 'id' });
 db.version(3).stores({ cards: 'id', repertoires: 'id' });
 
 export const addPoint = (kind, date) =>
-  db.activity.add({ id: crypto.randomUUID(), date, kind, points: 1 });
+  db.activity.add({ id: crypto.randomUUID(), date, kind, points: POINTS[kind] });
 
 export const addGame = (game, localDate) =>
   db.transaction('rw', db.activity, db.games, async () => {
     const id = crypto.randomUUID();
     await db.games.add({ id, ...game });
-    await db.activity.add({ id, date: localDate, kind: 'game', points: 5 });
+    await db.activity.add({ id, date: localDate, kind: 'game', points: POINTS.game });
   });
 
 // Move games saved by the first version into the database
@@ -22,7 +23,7 @@ export async function migrate(toLocalDate) {
   for (const g of old) {
     const id = 'v1-' + g.date;
     await db.games.put({ id, ...g });
-    await db.activity.put({ id, date: toLocalDate(new Date(g.date)), kind: 'game', points: 5 });
+    await db.activity.put({ id, date: toLocalDate(new Date(g.date)), kind: 'game', points: POINTS.game });
   }
   localStorage.removeItem('ct_games');
   localStorage.removeItem('ct_activity');

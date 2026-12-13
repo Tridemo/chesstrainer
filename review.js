@@ -1,4 +1,5 @@
 // Stockfish game review: accuracy, move labels and rule-based explanations.
+import { REVIEW } from './config.js';
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 export const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
@@ -79,24 +80,24 @@ export async function review(Chess, pgn, me, run, onProgress = () => {}) {
   const moves = [];
   for (const [i, m] of mine.entries()) {
     onProgress(i + 1, mine.length);
-    let [best, second] = await run(m.before, 12);
+    let [best, second] = await run(m.before, REVIEW.depth);
     const after = new Chess(m.after);
     const evalAfter = async depth => after.isCheckmate() ? { cp: 10000, pv: [] }
       : after.isDraw() ? { cp: 0, pv: [] }
       : { ...(await run(m.after, depth))[0] };
-    let reply = await evalAfter(12);
+    let reply = await evalAfter(REVIEW.depth);
     if (!after.isCheckmate() && !after.isDraw()) reply.cp ??= 0;
     // "after" is scored from the opponent's side, so flip it
     const myAfter = r => after.isCheckmate() ? 100 : 100 - winPct(r.cp);
     let drop = Math.max(0, winPct(best.cp) - myAfter(reply));
     if (drop >= 5) { // look deeper before flagging
-      [best, second] = await run(m.before, 16);
-      reply = await evalAfter(16);
+      [best, second] = await run(m.before, REVIEW.deepDepth);
+      reply = await evalAfter(REVIEW.deepDepth);
       drop = Math.max(0, winPct(best.cp) - myAfter(reply));
     }
     const isBest = best.pv[0] === m.from + m.to + (m.promotion ?? '');
     if (isBest || after.isCheckmate()) drop = 0;
-    const label = drop >= 15 ? 'Blunder' : drop >= 10 ? 'Mistake' : drop >= 5 ? 'Inaccuracy'
+    const label = drop >= REVIEW.blunder ? 'Blunder' : drop >= REVIEW.mistake ? 'Mistake' : drop >= REVIEW.inaccuracy ? 'Inaccuracy'
       : isBest ? (second && winPct(best.cp) - winPct(second.cp) >= 10 ? 'Great' : 'Best') : 'Good';
     let text = '';
     if (drop >= 5) {
