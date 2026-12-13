@@ -1,45 +1,403 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chess Trainer</title>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Schibsted+Grotesk:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-
-  <!-- chess.js handles the rules (legal moves, SAN notation) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Trainer</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16212b;--panel:#1f2e3a;--line:#334755;--text:#e8eef0;--dim:#9db0ba;--brass:#d9b566}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Sora,system-ui,sans-serif;padding:20px}
+header,main{max-width:1000px;margin:auto}
+h1{font-size:1.5rem}
+h2{font-size:1.1rem;margin:0 0 8px}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 14px}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button.go{background:var(--brass);color:#16212b;font-weight:600;border:0}
+:focus-visible{outline:2px solid var(--brass)}
+.cols{display:grid;grid-template-columns:1fr 2fr;gap:32px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+#heat{display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;grid-auto-columns:13px;gap:3px;overflow-x:auto;padding-bottom:6px}
+#heat i{border-radius:2px;background:var(--panel)}
+#heat i[data-l="1"]{background:#5c5236}
+#heat i[data-l="2"]{background:#8a7643}
+#heat i[data-l="3"]{background:#b79a55}
+#heat i[data-l="4"]{background:#f0cd79}
+#streak{font-size:3rem;font-weight:700;color:var(--brass)}
+.board{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,520px);aspect-ratio:1}
+.board button{padding:0;border:0;border-radius:0;aspect-ratio:1;min-width:0;background:#e8d5b0;position:relative}
+.board button.d{background:#a97e5c}
+.board button.sel{box-shadow:inset 0 0 0 4px #3f7f5f}
+.board button.hint::after{content:"";position:absolute;inset:38%;border-radius:50%;background:#2e6b4daa}
+.board img{width:100%;height:100%;display:block}
+.board button.bad{box-shadow:inset 0 0 0 4px #d9534f}
+.board button.best{box-shadow:inset 0 0 0 4px #2f9e6a}
+.list button{display:block;width:100%;text-align:left;margin:4px 0}
+.dim{color:var(--dim)}
+[hidden]{display:none!important}
+@media(max-width:700px){.cols{grid-template-columns:1fr}.cols>section:last-child{order:-1}}
+</style>
 </head>
 <body>
-  <header>
-    <button class="brand" onclick="go('home')" aria-label="Home">
-      <!-- logo: red crosshair drawn in code, with Lichess's white pawn in the middle -->
-      <svg viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r="21" fill="none" stroke="#e5303a" stroke-width="4"/>
-        <path d="M32 2v15M32 47v15M2 32h15M47 32h15" stroke="#e5303a" stroke-width="4" stroke-linecap="round"/>
-        <image href="https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett/wP.svg" x="14" y="14" width="36" height="36"/>
-      </svg>
-      Chess Trainer
-    </button>
-    <div class="header-buttons">
-      <button class="header-btn" id="homebtn" onclick="go('home')">Home <span>🏠</span></button>
-      <button class="header-btn" onclick="go('settings')">Account <span>👤</span></button>
+<header><h1>Chess Trainer</h1></header>
+
+<main id="home" class="cols">
+  <section>
+    <h2>Today</h2>
+    <p id="today"></p>
+    <p id="due"></p>
+    <button data-view="study">Study</button>
+    <button class="go" data-view="play">Start practice game</button>
+  </section>
+  <section>
+    <div><span id="streak">0</span> day streak</div>
+    <div class="row"><label>Year <select id="year"></select></label></div>
+    <div id="heat"></div>
+    <p id="detail" class="dim">Tap or hover a day to see it.</p>
+    <div class="row">
+      <button data-view="play">Practice</button>
+      <button data-view="study">Study</button>
+      <button data-view="library">Library</button>
     </div>
-  </header>
+    <details>
+      <summary>Sync and backup</summary>
+      <p class="dim">Use a GitHub token with only the gist scope. Leave the Gist ID empty on your first device, then copy it to the others.</p>
+      <div class="row">
+        <input id="gh" type="password" aria-label="GitHub token" placeholder="GitHub token" autocomplete="off">
+        <input id="gist" aria-label="Gist ID" placeholder="Gist ID">
+        <button id="sync">Sync now</button>
+        <button id="export">Export backup</button>
+      </div>
+      <p id="syncMsg" class="dim" aria-live="polite"></p>
+    </details>
+  </section>
+</main>
 
-  <div id="page"></div>   <!-- every screen is drawn into here by pages.js -->
-  <div id="tip"></div>    <!-- calendar hover tooltip -->
-  <div id="toast"></div>  <!-- small pop-up messages -->
+<main id="play" hidden>
+  <button data-view="home">Back to home</button>
+  <div class="row">
+    <label>Play as <select id="side"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
+    <label>Bot rating <b id="eloOut"></b> <input id="elo" type="range" min="600" max="2500" step="50"></label>
+    <button class="go" id="new">New game</button>
+    <button id="end">Finish game</button>
+    <button id="rev">Review last game</button>
+  </div>
+  <p id="status" aria-live="polite">Choose your settings and start a game.</p>
+  <div id="board" class="board"></div>
+  <p id="moves" class="dim"></p>
+  <div id="list" class="list"></div>
+  <details>
+    <summary>Coach wording (optional, free tiers)</summary>
+    <p class="dim">Leave the URL empty to use the built-in notes. Don't enable billing on the account.</p>
+    <div class="row">
+      <select id="preset" aria-label="Provider"><option value="">Off</option>
+        <option value="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions|gemini-flash-latest">Gemini</option>
+        <option value="https://api.groq.com/openai/v1/chat/completions|llama-3.1-8b-instant">Groq</option>
+        <option value="http://localhost:11434/v1/chat/completions|llama3.2">Ollama (this computer)</option></select>
+      <input id="llmModel" aria-label="Model" placeholder="Model">
+      <input id="llmKey" type="password" aria-label="API key" placeholder="API key">
+    </div>
+  </details>
+  <details>
+    <summary>Lichess token (for book moves)</summary>
+    <p class="dim">Create a token with no scopes in your Lichess preferences. It stays in this browser.</p>
+    <input id="token" type="password" aria-label="Lichess token" autocomplete="off">
+  </details>
+</main>
 
-  <!-- Load order matters: each file uses things defined in the ones above it -->
-  <script src="config.js"></script>
-  <script src="data.js"></script>
-  <script src="board.js"></script>
-  <script src="practice.js"></script>
-  <script src="study.js"></script>
-  <script src="pages.js"></script>
+<main id="study" hidden>
+  <button data-view="home">Back to home</button>
+  <div class="row">
+    <button id="dOpen">Openings</button>
+    <button id="dMist">Mistakes</button>
+    <select id="egPick" aria-label="Endgame"></select><button id="dEnd">Endgame</button>
+  </div>
+  <p id="studyMsg" aria-live="polite"></p>
+  <div id="studyBoard" class="board"></div>
+  <details>
+    <summary>Add your opening lines</summary>
+    <div class="row">
+      <input id="repName" aria-label="Name" placeholder="Name">
+      <label>I play <select id="repColor"><option value="w">White</option><option value="b">Black</option></select></label>
+    </div>
+    <textarea id="pgn" rows="8" style="width:100%" aria-label="PGN" placeholder="Paste PGN here"></textarea>
+    <button id="import">Import</button>
+    <div id="reps" class="row"></div>
+  </details>
+</main>
+
+<main id="library" hidden>
+  <button data-view="home">Back to home</button>
+  <h2>Games</h2>
+  <div class="row">
+    <select id="fColor" aria-label="Color"><option value="">Any color</option><option value="w">White</option><option value="b">Black</option></select>
+    <select id="fResult" aria-label="Result"><option value="">Any result</option><option>Win</option><option>Loss</option><option>Draw</option><option>Unfinished</option></select>
+    <input id="fText" aria-label="Search" placeholder="Search moves, date, rating">
+  </div>
+  <div id="games" class="list"></div>
+  <h2>Repertoire editor</h2>
+  <div class="row"><select id="edRep" aria-label="Repertoire"></select><select id="edChapter" aria-label="Chapter"></select><input id="edName" aria-label="Repertoire name" placeholder="Repertoire name"></div>
+  <p id="edPath"></p>
+  <div id="edBoard" class="board"></div>
+  <div class="row"><button id="edBack">Back a move</button><button id="edMain">Make main line</button><button id="edDelete">Delete move</button></div>
+  <div id="edKids" class="row"></div>
+  <div class="row"><input id="opName" aria-label="Opening name" placeholder="Opening name"><input id="opNote" aria-label="Comment" placeholder="Comment"></div>
+  <button class="go" id="edSave">Save repertoire</button> <span id="edMsg" class="dim"></span>
+</main>
+
+<script type="module">
+import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
+import {review,analyse} from './review.js';
+import {initLibrary} from './library.js';
+import {initDrills,addMistakes,dueMistakes,polish} from './drills.js';
+import {initStudy} from './study.js';
+import {db,addPoint,addGame,migrate,sync,exportFile} from './db.js';
+import {maiaMove,loadMaia} from './maia.js';
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('status').textContent='Could not save. Browser storage is full or blocked.'}};
+const key=d=>d.toLocaleDateString('en-CA');
+
+/* Homepage: activity is {date:{points,games}} */
+async function home(){
+  const log={};
+  for(const r of await db.activity.toArray()){
+    const e=log[r.date]??={points:0,games:0};
+    e.points+=r.points;
+    if(r.kind==='game') e.games++;
+    if(r.kind==='line') e.lines=(e.lines??0)+1;
+  }
+  const now=new Date(), d=new Date(now);
+  Promise.all([study.dueCount(),dueMistakes(db)]).then(([n,m])=>$('due').textContent=`${n} opening positions and ${m.length} mistake drills due.`);
+  const have=new Set([...$('year').options].map(o=>+o.value));
+  for(const y of [now.getFullYear(),...Object.keys(log).map(k=>+k.slice(0,4))])
+    if(!have.has(y)){have.add(y);$('year').add(new Option(y,y))}
+  d.setHours(12,0,0,0);
+  if(!log[key(d)]) d.setDate(d.getDate()-1);
+  let n=0;
+  while(log[key(d)]){n++;d.setDate(d.getDate()-1)}
+  $('streak').textContent=n;
+  const t=log[key(now)];
+  $('today').textContent=t?`${t.points} points today.`:'No points yet today. One finished game earns 5.';
+  const year=+$('year').value, c=new Date(year,0,1,12);
+  $('heat').replaceChildren();
+  for(let i=0;i<c.getDay();i++) $('heat').append(document.createElement('span'));
+  while(c.getFullYear()===year){
+    const e=log[key(c)]||{points:0,games:0}, p=e.points, el=document.createElement('i');
+    el.dataset.l=p>=20?4:p>=10?3:p>=5?2:p?1:0;
+    el.title=`${c.toDateString()}: ${p} points, ${e.games} games, ${e.lines??0} lines`;
+    el.onclick=el.onmouseenter=()=>$('detail').textContent=el.title;
+    $('heat').append(el);
+    c.setDate(c.getDate()+1);
+  }
+}
+$('year').onchange=home;
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+  study.stop();drills.stop();
+  for(const v of ['home','play','study','library']) $(v).hidden=v!==b.dataset.view;
+  home();
+  if(b.dataset.view==='library') library.open().catch(e=>$('edMsg').textContent=`Library failed: ${e.message}`);
+  if(b.dataset.view==='study') study.start().catch(e=>$('studyMsg').textContent=`Study failed: ${e.message}`);
+});
+
+const study=initStudy({Chess,db,drawBoard,
+  addPoint:kind=>addPoint(kind,key(new Date())),
+  onChange:()=>{home();runSync()}});
+
+function show_(view){
+  for(const v of ['home','play','study','library']) $(v).hidden=v!==view;
+}
+const library=initLibrary({Chess,db,drawBoard,onChange:()=>{home();runSync()},
+  openReview:g=>{show_('play');openReview(g)}});
+const drills=initDrills({Chess,db,drawBoard,stopStudy:()=>study.stop(),
+  addPoint:kind=>addPoint(kind,key(new Date())),onChange:()=>{home();runSync()}});
+$('dOpen').onclick=()=>{drills.stop();study.start()};
+$('dMist').onclick=drills.mistakes;
+$('dEnd').onclick=drills.endgame;
+const llm=load('ct_llm',{preset:'',model:'',key:''});
+$('preset').value=llm.preset;$('llmModel').value=llm.model;$('llmKey').value=llm.key;
+$('preset').onchange=()=>{$('llmModel').value=$('preset').value.split('|')[1]??'';saveLlm()};
+const saveLlm=()=>save('ct_llm',{preset:$('preset').value,model:$('llmModel').value.trim(),key:$('llmKey').value.trim()});
+$('llmModel').onchange=$('llmKey').onchange=saveLlm;
+
+/* Practice */
+let chess=new Chess(), me='w', sel=null, over=true, inBook=true, gameId=0;
+const GROUPS=[0,1000,1200,1400,1600,1800,2000,2200,2500];
+$('elo').value=load('ct_elo',1200);
+$('eloOut').textContent=$('elo').value;
+$('elo').oninput=()=>{$('eloOut').textContent=$('elo').value;save('ct_elo',+$('elo').value)};
+$('token').value=load('ct_token','');
+$('token').onchange=()=>save('ct_token',$('token').value.trim());
+
+function drawBoard(el,chess,me,sel,marks,onClick){
+  const files=[...'abcdefgh'], ranks=[8,7,6,5,4,3,2,1];
+  if(me==='b'){files.reverse();ranks.reverse()}
+  const hints=sel?chess.moves({square:sel,verbose:true}).map(m=>m.to):[];
+  el.replaceChildren(...ranks.flatMap(r=>files.map(f=>{
+    const sq=f+r, p=chess.get(sq), b=document.createElement('button');
+    b.className=[('abcdefgh'.indexOf(f)+r)%2?'d':'',sq===sel?'sel':'',hints.includes(sq)?'hint':'',marks[sq]??''].join(' ');
+    b.setAttribute('aria-label',sq+(p?` ${p.color==='w'?'white':'black'} ${p.type}`:''));
+    if(p){const img=new Image();img.alt='';img.src=`https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/${p.color}${p.type.toUpperCase()}.svg`;b.append(img)}
+    b.onclick=()=>onClick(sq,hints);
+    return b;
+  })));
+}
+
+function draw(marks={}){
+  drawBoard($('board'),chess,me,sel,marks,click);
+  $('moves').textContent=chess.pgn();
+}
+
+function click(sq,hints){
+  if(over||chess.turn()!==me) return;
+  if(hints.includes(sq)){
+    chess.move({from:sel,to:sq,promotion:'q'});
+    sel=null;draw();
+    chess.isGameOver()?finish():bot();
+    return;
+  }
+  sel=chess.get(sq)?.color===me?sq:null;
+  draw();
+}
+
+/* Returns a SAN move from Explorer, or null when out of book */
+async function bookMove(fen,elo,token){
+  const i=GROUPS.findLastIndex(g=>g<=elo);
+  const tiers=[[GROUPS[i]],GROUPS.slice(Math.max(0,i-1),i+2),GROUPS];
+  const count=m=>m.white+m.draws+m.black;
+  for(const ratings of tiers){
+    const q=new URLSearchParams({fen,ratings:ratings.join(','),speeds:'blitz,rapid,classical'});
+    const res=await fetch(`https://explorer.lichess.ovh/lichess?${q}`,{headers:{Authorization:`Bearer ${token}`}});
+    if(!res.ok) throw new Error(res.status);
+    const {moves}=await res.json();
+    const total=moves.reduce((s,m)=>s+count(m),0);
+    if(total<5) continue;
+    let r=Math.random()*total;
+    return moves.find(m=>(r-=count(m))<0).san;
+  }
+  return null;
+}
+
+async function bot(){
+  const id=gameId, token=load('ct_token',''), elo=+$('elo').value;
+  let san=null, note='';
+  $('status').textContent='Bot is thinking…';
+  if(token&&inBook){
+    try{san=await bookMove(chess.fen(),elo,token);if(san) note='book move'}
+    catch(e){note=`Explorer error ${e.message}. `}
+  }
+  if(id!==gameId||over) return;
+  if(!san){
+    inBook=false;
+    $('status').textContent='Maia is thinking… (the first load downloads 46 MB)';
+    try{
+      const m=await maiaMove(chess.fen(),chess.moves({verbose:true}),elo);
+      san=m.san;note+=`Maia, ${Math.round(m.chance*100)}% choice`;
+    }catch(e){
+      const legal=chess.moves();
+      san=legal[Math.floor(Math.random()*legal.length)];
+      note+=`random move, Maia failed: ${e.message}`;
+    }
+  }
+  await new Promise(r=>setTimeout(r,600));
+  if(id!==gameId||over) return;
+  const done=chess.move(san);
+  $('status').textContent=`Your move. Bot played ${done.san} (${note}).`;
+  draw();
+  if(chess.isGameOver()) finish();
+}
+
+function finish(){
+  if(over) return;
+  over=true;sel=null;gameId++;
+  const counts=chess.history().length>=20||chess.isCheckmate();
+  if(counts){
+    addGame({date:new Date().toISOString(),color:me,elo:+$('elo').value,pgn:chess.pgn()},key(new Date()))
+      .then(()=>{home();runSync()})
+      .catch(()=>$('status').textContent='Could not save this game. Browser storage is full or blocked.');
+  }
+  $('status').textContent=(chess.isCheckmate()?'Checkmate. ':'Game finished. ')+(counts?'Saved, +5 points.':'Under 10 moves each, so no points.');
+  draw();
+}
+
+$('new').onclick=()=>{
+  const s=$('side').value;
+  me=s==='r'?(Math.random()<.5?'w':'b'):s;
+  chess=new Chess();$('list').replaceChildren();sel=null;over=false;inBook=true;gameId++;
+  $('status').textContent='Your move.';
+  draw();
+  loadMaia().catch(()=>{});
+  if(me==='b') bot();
+};
+$('end').onclick=finish;
+
+/* Review */
+function show(r){
+  $('status').textContent=`Accuracy ${r.accuracy}%. Tap a move: red is what you played, green is better.`;
+  const flagged=r.moves.filter(m=>m.drop>=5||m.label==='Great');
+  const count=l=>r.moves.filter(m=>m.label===l).length;
+  const sum=document.createElement('p');
+  sum.textContent=['Great','Best','Good','Inaccuracy','Mistake','Blunder'].map(l=>`${l}: ${count(l)}`).join(' · ');
+  $('list').replaceChildren(sum,...flagged.map(m=>{
+    const b=document.createElement('button');
+    b.textContent=`${m.number}. ${m.san}: ${m.label}. ${m.text}`;
+    b.onclick=()=>{
+      chess=new Chess(m.fen);sel=null;
+      draw(m.drop?{[m.from]:'bad',[m.to]:'bad',[m.best.from]:'best',[m.best.to]:'best'}:{[m.from]:'best',[m.to]:'best'});
+      $('board').scrollIntoView({behavior:'smooth'});
+    };
+    return b;
+  }));
+}
+$('rev').onclick=async()=>openReview(await db.games.orderBy('date').last());
+async function openReview(game){
+  if(!over){$('status').textContent='Finish the current game first.';return}
+  if(!game){$('status').textContent='No saved games yet.';return}
+  const id=++gameId;
+  me=game.color;$('list').replaceChildren();
+  try{
+    let r=await db.reviews.get(game.id);
+    if(!r){
+      r=await review(Chess,game.pgn,game.color,(fen,depth)=>{
+        if(id!==gameId) throw new Error('cancelled');
+        return analyse(fen,depth);
+      },(i,n)=>$('status').textContent=`Analyzing your move ${i} of ${n}…`);
+      r.id=game.id;
+      const url=$('preset').value.split('|')[0];
+      if(url) await polish(r,{url,model:$('llmModel').value,key:$('llmKey').value}).catch(()=>{});
+      await db.reviews.put(r);
+      runSync();
+    }
+    await addMistakes(db,r,game.color);
+    if(id===gameId){chess=new Chess();chess.loadPgn(game.pgn);draw();show(r)}
+  }catch(e){if(id===gameId) $('status').textContent=`Review failed: ${e.message}`}
+};
+/* Sync */
+let syncing=false;
+async function runSync(){
+  const token=load('ct_gh','');
+  if(!token||syncing) return;
+  syncing=true;$('syncMsg').textContent='Syncing…';
+  try{
+    const id=await sync(token,load('ct_gist',''));
+    save('ct_gist',id);$('gist').value=id;
+    $('syncMsg').textContent=`Synced at ${new Date().toLocaleTimeString()}.`;
+    await home();
+  }catch(e){$('syncMsg').textContent=`Sync failed: ${e.message}. Your data is still on this device.`}
+  syncing=false;
+}
+$('gh').value=load('ct_gh','');
+$('gist').value=load('ct_gist','');
+$('gh').onchange=()=>save('ct_gh',$('gh').value.trim());
+$('gist').onchange=()=>save('ct_gist',$('gist').value.trim());
+$('sync').onclick=runSync;
+$('export').onclick=exportFile;
+draw();
+await migrate(key);
+await home();
+runSync();
+</script>
 </body>
 </html>

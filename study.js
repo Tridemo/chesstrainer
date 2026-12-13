@@ -1,213 +1,153 @@
-/* ============================================================
-   STUDY: browse and edit chapters, the opening tree, library tools
-   ============================================================
-   ST = { ch: chapter, path: nodes from the start to where you are,
-          line: the full line you opened (for the next-move button), edit: editing on? } */
+// Study mode: opening lines drilled move by move, scheduled with FSRS.
+import { createEmptyCard, fsrs, Rating } from 'https://cdn.jsdelivr.net/npm/ts-fsrs@4.7.0/+esm';
 
-const studyNode = () => ST.path.length ? ST.path[ST.path.length - 1] : ST.ch.root;   // where you are now
+import { parseTrees } from './pgn.js';
 
-function setStudyPath(path) {
-  ST.path = path;
-  G = new Chess(studyNode().f);
-  BS = { flip: ST.ch.side === 'b' };
-  render();
+const SAMPLE = { id: 'sample', name: 'Sample: Vienna Gambit', color: 'w',
+  pgn: '1. e4 e5 2. Nc3 Nf6 3. f4 d5 4. fxe5 Nxe4 5. Nf3 Be7 6. d4 *' };
+const posKey = fen => fen.split(' ').slice(0, 4).join(' ');
+
+export function parseLines(Chess, pgn) {
+  const lines = [];
+  for (const root of parseTrees(Chess, pgn))
+    (function walk(n, path) {
+      if (!n.kids.length && path.length) lines.push(path);
+      for (const k of n.kids) walk(k, [...path, k]);
+    })(root, []);
+  return lines;
 }
 
-function openChapter(id) {
-  const chapter = S.chs.find(c => c.id === id);
-  view = 'study';
-  ST = { ch: chapter, path: [], line: null, edit: false };
-  G = new Chess(chapter.root.f);
-  BS = { flip: chapter.side === 'b' };
-  render();
-}
-
-const toggleEdit = () => { ST.edit = !ST.edit; render(); };
-const studyPrev = () => { if (ST.path.length) setStudyPath(ST.path.slice(0, -1)); };
-
-function studyNext() {
-  const line = ST.line;
-  const onLine = line && ST.path.every((n, i) => line[i] === n) && line[ST.path.length];
-  const next = onLine || studyNode().ch[0];
-  if (next) setStudyPath([...ST.path, next]);
-}
-
-// Play a move on the board while studying: follow an existing branch, or (in edit mode) add one
-function studyMove(from, to) {
-  const move = new Chess(studyNode().f).move({ from, to, promotion: 'q' });
-  if (!move) return render();
-
-  let node = studyNode().ch.find(c => c.san === move.san);
-  if (!node) {
-    if (!ST.edit) {                                         // not in the study: flash a red X
-      BS = { flip: ST.ch.side === 'b', wrongX: to };
-      render();
-      setTimeout(() => { BS.wrongX = null; render(); }, 600);
-      return;
-    }
-    node = addMove(studyNode(), move.san);
-    save();
-  }
-  setStudyPath([...ST.path, node]);
-}
-
-/* ---------- studying a line counts on the calendar ---------- */
-function logStudiedLine(line) {
-  const key = ST.ch.id + '|' + pathText(line);
-  const label = ST.ch.name + ' – ' + (lineName(line) || pathText(line).slice(0, 40));
-  const today = todayLog();
-  today.s[key] = today.s[key] || { n: 0, l: label };
-  today.s[key].n++;
-  save();
-}
-
-function openLine(index) {
-  const line = leaves(ST.ch.root)[index];
-  ST.line = line;
-  logStudiedLine(line);
-  setStudyPath([]);
-}
-
-function clickTreeNode(index) {
-  const item = TREE[index];
-  if (!item.node.ch.length && item.path.length) {           // clicked the end of a line
-    ST.line = item.path;
-    logStudiedLine(item.path);
-  }
-  setStudyPath(item.path);
-}
-
-/* ---------- editing ---------- */
-const renameChapter = value => { ST.ch.name = value; save(); };
-const setNodeName = value => { studyNode().n = value; save(); };
-const setNodeComment = value => { studyNode().c = value; save(); };
-
-function deleteNode() {
-  if (!ST.path.length || !confirm('Delete this move and everything after it?')) return;
-  const parent = ST.path.length > 1 ? ST.path[ST.path.length - 2] : ST.ch.root;
-  const node = studyNode();
-  parent.ch = parent.ch.filter(c => c !== node);
-  save();
-  setStudyPath(ST.path.slice(0, -1));
-}
-
-/* ---------- chapter + library management ---------- */
-function setChapterField(id, field, value) {
-  S.chs.find(c => c.id === id)[field] = value;
-  save();
-  render();
-}
-
-function deleteChapter(id) {
-  if (!confirm('Delete this chapter?')) return;
-  S.chs = S.chs.filter(c => c.id !== id);
-  save();
-  render();
-}
-
-function addCategory() {
-  const name = $('#newcat').value.trim();
-  if (name && !S.cats.includes(name)) { S.cats.push(name); save(); render(); }
-}
-
-function newChapter() {
-  const name = prompt('Chapter name?');
-  if (!name) return;
-  const chapter = { id: uid(), name, cat: $('#icat').value, side: $('#isd').value, active: true, root: { f: CONFIG.startFEN, ch: [] } };
-  S.chs.push(chapter);
-  save();
-  openChapter(chapter.id);
-}
-
-function importPGN() {
-  const chapters = parsePGN($('#pgn').value);
-  if (!chapters.length) return toast('No valid chapters found in that PGN.');
-  chapters.forEach(c => { c.side = $('#isd').value; c.cat = $('#icat').value; S.chs.push(c); });
-  save();
-  toast('Imported ' + chapters.length + ' chapter(s)');
-  render();
-}
-
-function exportLibrary() {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
-  link.download = 'chess-library.json';
-  link.click();
-}
-
-function importLibrary(file) {
-  if (!file) return;
-  file.text().then(text => { S = JSON.parse(text); save(); render(); toast('Library restored'); });
-}
-
-function setGithubToken(value) {
-  cfg.gh = value.trim();
-  cfg.gist = '';
-  saveCfg();
-  setSync('Connecting…');
-  pullFromGist();
-}
-
-function useGithubCopy() {
-  if (confirm("Replace this device's library with the copy on GitHub?")) pullFromGist(true);
-}
-
-function setLichessToken(value) {
-  cfg.lichess = value.trim();
-  saveCfg();
-}
-
-/* ---------- the opening tree drawing ----------
-   Left to right: depth = how many moves in, rows stack the branches.
-   Returns SVG markup; TREE keeps each bubble's data so clicks can find it. */
-function treeSVG(root, path) {
-  const W = 84, H = 30, GAP_X = 106, GAP_Y = 46, PAD_X = 40, PAD_Y = 30;
-
-  TREE = [];
-  let nextRow = 0;
-  const layout = (node, nodePath, depth, parent) => {
-    const item = { node, path: nodePath, depth, parent, kids: [] };
-    TREE.push(item);
-    node.ch.forEach(c => item.kids.push(layout(c, [...nodePath, c], depth + 1, item)));
-    item.row = item.kids.length ? (item.kids[0].row + item.kids[item.kids.length - 1].row) / 2 : nextRow++;
-    return item;
+export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
+  const $ = id => document.getElementById(id);
+  let queue = [], line, step, misses, sel, chess, color, graded, run = 0;
+  const say = t => { $('studyMsg').textContent = t; };
+  const cardId = (col, fen) => col + '|' + posKey(fen);
+  const repertoires = async () => {
+    const own = (await db.repertoires.toArray()).filter(r => !r.deleted);
+    return own.length ? own : [SAMPLE];
   };
-  layout(root, [], 0, null);
 
-  const onPath = new Set([root, ...path]);
-  const current = path.length ? path[path.length - 1] : root;
-  const x = item => PAD_X + item.depth * GAP_X;
-  const y = item => PAD_Y + item.row * GAP_Y;
-  const maxDepth = Math.max(...TREE.map(i => i.depth));
-
-  let edges = '', bubbles = '';
-  TREE.forEach((item, i) => {
-    if (item.parent) {
-      const p = item.parent;
-      const x1 = x(p) + W / 2, y1 = y(p), x2 = x(item) - W / 2, y2 = y(item), mid = (x1 + x2) / 2;
-      const on = onPath.has(item.node) && onPath.has(p.node);
-      edges += `<path class="tree-edge${on ? ' on' : ''}" d="M${x1} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}"/>`;
-    }
-    const label = item.parent ? moveNumber(item.depth - 1) + item.node.san : 'start';
-    const isCurrent = item.node === current;
-    bubbles += `<g class="tree-node${onPath.has(item.node) ? ' on' : ''}${isCurrent ? ' cur tree-current' : ''}"
-        data-x="${x(item)}" data-y="${y(item)}" onclick="clickTreeNode(${i})">
-      <rect x="${x(item) - W / 2}" y="${y(item) - H / 2}" width="${W}" height="${H}"/>
-      <text x="${x(item)}" y="${y(item) + 5.5}" text-anchor="middle">${esc(label)}</text>
-      ${item.node.n ? `<text class="tree-name" x="${x(item) - W / 2}" y="${y(item) - 21}">${esc(item.node.n.slice(0, CONFIG.treeNameMaxChars))}</text>` : ''}
-    </g>`;
-  });
-
-  const width = PAD_X + maxDepth * GAP_X + W;
-  const height = PAD_Y + Math.max(nextRow - 1, 0) * GAP_Y + 30;
-  return `<svg width="${width}" height="${height}">${edges}${bubbles}</svg>`;
-}
-
-// Scroll the tree so the selected bubble is in view
-function centerTree() {
-  const box = $('#tree'), node = $('.tree-current');
-  if (box && node) {
-    box.scrollLeft = +node.dataset.x - box.clientWidth / 2;
-    box.scrollTop = +node.dataset.y - box.clientHeight / 2;
+  async function allLines() {
+    const out = [];
+    for (const r of await repertoires())
+      for (const moves of parseLines(Chess, r.pgn)) {
+        const mine = moves.filter(m => m.before.split(' ')[1] === r.color);
+        if (mine.length) out.push({ name: [r.name, moves.findLast(m => m.name)?.name].filter(Boolean).join(': '), color: r.color, moves, mine });
+      }
+    return out;
   }
+
+  // Positions due now, counting new ones
+  async function dueCount() {
+    const ids = new Set((await allLines()).flatMap(l => l.mine.map(m => cardId(l.color, m.before))));
+    const cards = await db.cards.bulkGet([...ids]);
+    return cards.filter(c => !c || new Date(c.due) <= new Date()).length;
+  }
+
+  async function start() {
+    const lines = await allLines(), now = Date.now();
+    for (const l of lines) {
+      const cards = await db.cards.bulkGet(l.mine.map(m => cardId(l.color, m.before)));
+      // new positions count as one day overdue
+      l.overdue = Math.max(...cards.map(c => c ? now - new Date(c.due) : 864e5));
+    }
+    const due = lines.filter(l => l.overdue >= 0);
+    queue = (due.length ? due : lines).sort((a, b) => b.overdue - a.overdue);
+    graded = new Set();
+    next(due.length ? '' : 'Nothing is due, so this is extra practice. ');
+    await list();
+  }
+
+  function next(prefix = '') {
+    run++;
+    line = queue.shift();
+    if (!line) { say('Session finished.'); return; }
+    step = 0; misses = 0; sel = null; color = line.color;
+    chess = new Chess(line.moves[0].before);
+    say(`${prefix}${line.name}. Your move.`);
+    advance();
+  }
+
+  // Play the opponent's moves until it's your turn or the line ends
+  async function advance() {
+    const id = run;
+    draw();
+    while (step < line.moves.length && chess.turn() !== color) {
+      await new Promise(r => setTimeout(r, 500));
+      if (id !== run) return;
+      chess.move(line.moves[step++].san);
+      draw();
+    }
+    if (step < line.moves.length) return;
+    await addPoint('line');
+    onChange();
+    say(`Line complete, +1 point. ${queue.length} left.`);
+    await new Promise(r => setTimeout(r, 1200));
+    if (id === run) next();
+  }
+
+  function draw() {
+    const want = line.moves[step];
+    const marks = misses && want ? { [want.from]: 'best', ...(misses > 1 ? { [want.to]: 'best' } : {}) } : {};
+    drawBoard($('studyBoard'), chess, color, sel, marks, click);
+  }
+
+  async function grade(id, ok) {
+    if (graded.has(id)) return;
+    graded.add(id);
+    const old = await db.cards.get(id);
+    const now = new Date();
+    const card = fsrs().next(old ?? createEmptyCard(now), now, ok ? Rating.Good : Rating.Again).card;
+    await db.cards.put({ ...card, id, due: card.due.toISOString(),
+      last_review: card.last_review.toISOString(), updated: now.toISOString() });
+  }
+
+  async function click(sq, hints) {
+    if (!line || chess.turn() !== color || step >= line.moves.length) return;
+    if (!hints.includes(sq)) {
+      sel = chess.get(sq)?.color === color ? sq : null;
+      return draw();
+    }
+    const want = line.moves[step], from = sel;
+    sel = null;
+    if (from !== want.from || sq !== want.to) {
+      misses++;
+      say(misses > 1 ? '✗ Move the highlighted piece to the highlighted square.' : '✗ Try the highlighted piece.');
+      draw();
+      return grade(cardId(color, want.before), false);
+    }
+    const ok = !misses;
+    chess.move(want.san);
+    step++; misses = 0;
+    say('✓ ' + want.san);
+    advance();
+    await grade(cardId(color, want.before), ok);
+  }
+
+  async function list() {
+    const own = (await repertoires()).filter(r => r.id !== 'sample');
+    $('reps').replaceChildren(...own.map(r => {
+      const b = document.createElement('button');
+      b.textContent = `Remove ${r.name} (${r.color === 'w' ? 'White' : 'Black'})`;
+      b.onclick = async () => {
+        await db.repertoires.update(r.id, { deleted: true, updated: new Date().toISOString() });
+        onChange(); start();
+      };
+      return b;
+    }));
+  }
+
+  $('import').onclick = async () => {
+    const pgn = $('pgn').value.trim();
+    try {
+      if (!parseLines(Chess, pgn).length) throw new Error('no moves found');
+    } catch (e) { say('Could not import: ' + e.message); return; }
+    const name = $('repName').value.trim() || pgn.match(/\[Event "([^":]+)/)?.[1] || 'My repertoire';
+    await db.repertoires.put({ id: crypto.randomUUID(), name, pgn, color: $('repColor').value,
+      updated: new Date().toISOString() });
+    $('pgn').value = '';
+    onChange(); start();
+  };
+
+  return { start, dueCount, stop: () => { run++; line = null; } };
 }
