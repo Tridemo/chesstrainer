@@ -1,7 +1,8 @@
 // Library screen: package grid, create/edit dialog, move-tree editor, game archive.
-import { parseTrees, addMove, writePgn } from './pgn.js';
-import { getPackages, savePackage } from './packages.js';
-import { openingName } from './openings.js';
+import { parseTrees, addMove, writePgn } from './pgn.js?v=4';
+import { getPackages, savePackage } from './packages.js?v=4';
+import { openingName } from './openings.js?v=4';
+import { pieceUrl } from './settings.js?v=4';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -9,7 +10,7 @@ const el = (tag, props = {}, ...kids) => {
   e.append(...kids);
   return e;
 };
-const knight = color => `https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/${color[0]}N.svg`;
+const knight = color => pieceUrl(color[0] + 'N');
 
 // Shrink uploads so the synced Gist stays small
 async function toDataUrl(file) {
@@ -29,6 +30,7 @@ export function initLibrary({ Chess, db, drawBoard, openReview, onChange }) {
     const list = (await getPackages(db)).filter(p => !want || p.color === want);
     $('grid').replaceChildren(...list.map(p => {
       const img = el('img', { src: p.imageUrl || knight(p.color), alt: '' });
+      if (!p.imageUrl) img.dataset.piece = p.color[0] + 'N'; // follows the piece set
       img.onerror = () => { img.onerror = null; img.src = knight(p.color); };
       const body = el('button', { onclick: () => openEditor(p) }, img,
         el('b', { textContent: p.title }),

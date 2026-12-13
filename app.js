@@ -1,16 +1,16 @@
 // App entry point. Sections: homepage, practice game, review, sync.
 // Tunable numbers live in config.js. See README.md for the file map.
 import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
-import {review,analyse} from './review.js';
-import {openingName,packageNames} from './openings.js';
-import {pieceUrl} from './settings.js';
-import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js';
-import {repertoireReply} from './packages.js';
-import {initLibrary} from './library.js';
-import {initDrills,addMistakes,dueMistakes,polish} from './drills.js';
-import {initStudy} from './study.js';
-import {db,addPoint,addGame,migrate,sync,exportFile} from './db.js';
-import {maiaMove,loadMaia} from './maia.js';
+import {review,analyse} from './review.js?v=4';
+import {openingName,packageNames} from './openings.js?v=4';
+import {pieceUrl} from './settings.js?v=4';
+import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=4';
+import {repertoireReply} from './packages.js?v=4';
+import {initLibrary} from './library.js?v=4';
+import {initDrills,addMistakes,dueMistakes,polish} from './drills.js?v=4';
+import {initStudy} from './study.js?v=4';
+import {db,addPoint,addGame,migrate,sync,exportFile} from './db.js?v=4';
+import {maiaMove,loadMaia} from './maia.js?v=4';
 window.appReady=true; // tells the startup check in index.html that all files loaded
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
