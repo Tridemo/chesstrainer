@@ -9,6 +9,7 @@ import {initDrills,addMistakes,dueMistakes,polish} from './drills.js';
 import {initStudy} from './study.js';
 import {db,addPoint,addGame,migrate,sync,exportFile} from './db.js';
 import {maiaMove,loadMaia} from './maia.js';
+window.appReady=true; // tells the startup check in index.html that all files loaded
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('status').textContent='Could not save. Browser storage is full or blocked.'}};

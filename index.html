@@ -128,6 +128,25 @@
   <div id="games" class="list"></div>
 </main>
 
+<script>
+/* Startup check: if the app can't start, say why on screen */
+(() => {
+  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','study.js','styles.css'];
+  let error = '';
+  addEventListener('error', e => { if (e.message) error = e.message; });
+  setTimeout(async () => {
+    if (window.appReady) return;
+    const missing = [];
+    for (const f of files)
+      try { if (!(await fetch(f, { cache: 'no-store' })).ok) missing.push(f); } catch { missing.push(f); }
+    const box = document.createElement('p');
+    box.style.cssText = 'border:2px solid #d9534f;padding:12px;border-radius:6px';
+    box.textContent = 'The app did not start. ' + (missing.length ? 'Missing files: ' + missing.join(', ')
+      : error || 'All files were found. Check your connection and reload.');
+    document.body.prepend(box);
+  }, 6000);
+})();
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
