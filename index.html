@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess Trainer</title>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;600;700&family=Lora:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=7">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;600;700&family=Merriweather:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
-<header>
+<header><button id="homeLink" data-view="home" aria-label="Go to the home screen">
   <!-- Logo: a pawn in crosshairs, colored by the current theme -->
   <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="var(--brass)" stroke-width="3" stroke-linecap="round">
     <circle cx="32" cy="32" r="23"/><path d="M32 2v12M32 50v12M2 32h12M50 32h12"/>
     <g fill="var(--brass)" stroke="none"><circle cx="32" cy="23" r="6"/><path d="M26 29h12v3h-3l3 11h-12l3-11h-3zM22 44h20v5H22z"/></g>
   </svg>
   <h1>CHESSTRAINER</h1>
-</header>
+</button></header>
 
 <main id="home" class="cols">
   <nav aria-label="Sections">
@@ -39,12 +39,15 @@
 </main>
 
 <main id="settings" hidden>
-  <button data-view="home">Back to home</button>
-  <h2>Settings</h2>
-  <p class="dim">App version 7</p>
-  <fieldset id="set-theme" class="row"><legend>App theme</legend></fieldset>
-  <fieldset id="set-board" class="row"><legend>Board theme</legend></fieldset>
-  <fieldset id="set-pieces" class="row"><legend>Piece set</legend></fieldset>
+  <div class="row"><h2>Settings</h2><div role="tablist" class="tabs"><button role="tab" data-tab="appearance" aria-selected="true">Appearance</button><button role="tab" data-tab="board" aria-selected="false">Board</button><button role="tab" data-tab="pieces" aria-selected="false">Pieces</button><button role="tab" data-tab="data" aria-selected="false">Data</button></div></div>
+  <section data-pane="appearance">
+    <h3>Application theme</h3><div id="set-theme" class="cards"></div>
+    <h3>Accent color</h3><div id="set-accent" class="cards"></div>
+    <h3>Typography</h3><div id="set-font" class="cards wide"></div>
+  </section>
+  <section data-pane="board" hidden><div id="set-board" class="cards"></div></section>
+  <section data-pane="pieces" hidden><div id="set-pieces" class="cards wide"></div></section>
+  <section data-pane="data" hidden>
     <fieldset class="syncbox">
       <legend>Cloud Sync (GitHub Gist)</legend>
       <p class="dim">Use a classic token with only the gist scope. Leave the Gist ID empty to find or create your backup. A secret Gist is unlisted, so anyone with its link can read it.</p>
@@ -53,10 +56,11 @@
       <div class="row"><button class="go" id="connect">Save &amp; Connect</button><button id="sync">Sync Now</button><button id="disconnect">Disconnect</button><button id="export">Export backup</button></div>
       <p id="syncMsg" class="dim" role="status"></p>
     </fieldset>
+  </section>
+  <p class="dim">App version 8</p>
 </main>
 
 <main id="play" hidden>
-  <button data-view="home">Back to home</button>
   <div class="row">
     <label>Play as <select id="side"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
     <label>Bot rating <b id="eloOut"></b> <input id="elo" type="range" min="600" max="2500" step="50"></label>
@@ -66,9 +70,15 @@
   </div>
   <p id="status" aria-live="polite">Choose your settings and start a game.</p>
   <p id="playName" class="opening" aria-live="polite"></p>
-  <div id="board" class="board"></div>
+  <div class="boardwrap"><div id="evalbar" hidden><i></i></div><div id="board" class="board"></div></div>
   <p id="moves" class="dim"></p>
-  <div id="list" class="list"></div>
+  <section id="review" hidden>
+    <div class="row"><button id="first" aria-label="First">⏮</button><button id="prev" aria-label="Previous">◀</button><button id="next" aria-label="Next">▶</button><button id="last" aria-label="Last">⏭</button><button id="showBest">Show Best</button><button id="retry">Retry</button></div>
+    <p id="coach" class="coach" aria-live="polite"></p>
+    <div id="graph" aria-label="Evaluation graph"></div>
+    <div id="summary"></div>
+    <div id="list" class="moves"></div>
+  </section>
   <details>
     <summary>Coach wording (optional, free tiers)</summary>
     <p class="dim">Leave the URL empty to use the built-in notes. Don't enable billing on the account.</p>
@@ -89,7 +99,6 @@
 </main>
 
 <main id="study" hidden>
-  <button data-view="home">Back to home</button>
   <div class="row">
     <button id="dOpen">Openings</button>
     <button id="dMist">Mistakes</button>
@@ -101,7 +110,6 @@
 </main>
 
 <main id="library" hidden>
-  <button data-view="home">Back to home</button>
   <h2>Opening packages</h2>
   <div class="row">
     <select id="pkgFilter" aria-label="Filter by color"><option value="">All</option><option value="white">White</option><option value="black">Black</option></select>
@@ -147,7 +155,7 @@
 <script>
 /* Startup check: if the app can't start, say why on screen */
 (() => {
-  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','sync.js','openings.js','openings-data.js','study.js','styles.css'];
+  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','sync.js','gameview.js','openings.js','openings-data.js','study.js','styles.css'];
   let error = '';
   addEventListener('error', e => { if (e.message) error = e.message; });
   setTimeout(async () => {
@@ -163,6 +171,6 @@
   }, 6000);
 })();
 </script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

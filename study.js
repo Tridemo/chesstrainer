@@ -1,9 +1,9 @@
 // Study mode: opening lines drilled move by move, scheduled with FSRS.
 import { createEmptyCard, fsrs, Rating } from 'https://cdn.jsdelivr.net/npm/ts-fsrs@4.7.0/+esm';
 
-import { parseTrees } from './pgn.js?v=7';
-import { getPackages } from './packages.js?v=7';
-import { openingName, packageNames } from './openings.js?v=7';
+import { parseTrees } from './pgn.js?v=8';
+import { getPackages } from './packages.js?v=8';
+import { openingName, packageNames } from './openings.js?v=8';
 
 const posKey = fen => fen.split(' ').slice(0, 4).join(' ');
 

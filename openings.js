@@ -1,7 +1,7 @@
 // Opening names. The name "sticks": it is the latest named position in the moves played.
-import BOOK from './openings-data.js?v=7';
-import { getPackages } from './packages.js?v=7';
-import { parseLines } from './study.js?v=7';
+import BOOK from './openings-data.js?v=8';
+import { getPackages } from './packages.js?v=8';
+import { parseLines } from './study.js?v=8';
 
 const key = fen => fen.split(' ').slice(0, 3).join(' ');
 
@@ -22,3 +22,6 @@ export async function packageNames(Chess, db) {
         for (const m of line) if (m.name) names.set(key(m.fen), m.name);
   return names;
 }
+
+// Is this position in the opening book or in your active packages?
+export const isBook = (fen, custom) => !!(BOOK[key(fen)] || custom.has(key(fen)));

@@ -16,9 +16,9 @@ fieldset{border:1px solid var(--line);border-radius:8px;gap:20px}
 .board button{padding:0;border:0;border-radius:0;aspect-ratio:1;min-width:0;background:var(--light);color:var(--dark);position:relative}
 .board button.d{background:var(--dark);color:var(--light)}
 /* Coordinates: rank top-left of the left column, file bottom-right of the bottom row */
-.coord{position:absolute;font-size:12px;font-weight:700;line-height:1;pointer-events:none;color:#000;background:#fffc;border-radius:2px;padding:1px 2px;z-index:1}
-.coord.rank{top:1px;left:1px}
-.coord.file{bottom:1px;right:1px}
+.coord{position:absolute;font-size:12px;font-weight:700;line-height:1;pointer-events:none;color:inherit;z-index:1} /* opposite square color */
+.coord.rank{top:2px;left:2px}
+.coord.file{bottom:2px;right:2px}
 .board button.sel{box-shadow:inset 0 0 0 4px #3f7f5f}
 .board button.hint::after{content:"";position:absolute;inset:38%;border-radius:50%;background:#2e6b4daa}
 .board img{width:100%;height:100%;display:block}
@@ -68,3 +68,46 @@ nav{display:grid;grid-auto-rows:1fr;gap:12px}
 fieldset.syncbox{display:block;background:var(--panel)}
 .syncbox input{flex:1;min-width:0;background:var(--bg)}
 #detail:empty{display:none} /* shows only after you pick a day */
+
+/* Surfaces are mixed from the background and text colors, so any theme works */
+:root{--panel:color-mix(in srgb,var(--bg),var(--text) 7%);--line:color-mix(in srgb,var(--bg),var(--text) 20%);--dim:color-mix(in srgb,var(--text),var(--bg) 30%)}
+
+/* ---------- Logo link, settings tabs and preview cards ---------- */
+#homeLink{display:flex;align-items:center;gap:14px;background:none;border:0;padding:4px;cursor:pointer}
+#homeLink:hover{opacity:.8}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs [aria-selected=true]{background:var(--brass);color:var(--on-accent)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.cards.wide{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.choice{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;background:var(--panel);border:2px solid var(--line);border-radius:10px;cursor:pointer}
+.choice.on{border-color:var(--brass)}
+.choice.on::after{content:"✓";position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:var(--brass);color:var(--on-accent);font-size:14px;line-height:22px}
+.swatch{width:100%;height:44px;line-height:44px;border-radius:6px;font-style:normal;text-align:center;border:1px solid var(--line)}
+.dot{width:34px;height:34px;border-radius:10px}
+.mini{width:64px;height:64px}
+.samples{display:flex}.samples img{width:54px;height:54px;background:var(--light)}
+.choice input[type=color]{width:100%;height:44px;padding:2px}
+[data-pane] fieldset{margin:0}
+
+/* ---------- Game review ---------- */
+.boardwrap{display:flex;gap:8px;align-items:stretch;max-width:550px}
+.boardwrap .board{flex:1;min-width:0;align-self:flex-start;position:relative}
+#evalbar{width:18px;background:#222;border:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end}
+#evalbar.flip{justify-content:flex-start}
+#evalbar i{display:block;background:#f5f5f5;transition:height .5s}
+.chip{display:inline-block;min-width:22px;padding:0 4px;border-radius:11px;color:#000;font-size:12px;line-height:22px;text-align:center}
+.board .chip{position:absolute;top:0;right:0;z-index:2;box-shadow:0 0 3px #000}
+.arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:var(--brass);fill:var(--brass);opacity:.85;z-index:3}
+.arrow line{stroke-width:.18}.arrow polygon{stroke:none}
+.coach{background:var(--panel);border-left:4px solid var(--brass);padding:12px;border-radius:6px;max-width:550px}
+#graph{max-width:550px;cursor:pointer}
+#graph svg{display:block;width:100%;height:100px;background:#333}
+#graph polygon{fill:#eee}
+#graph line{stroke:#888;stroke-width:1;vector-effect:non-scaling-stroke}
+#graph #cursor{stroke:var(--brass);stroke-width:2}
+.acc{flex:1;max-width:180px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.acc b{display:block;font-size:2rem;color:var(--brass)}
+#summary table{width:100%;max-width:550px;border-collapse:collapse;text-align:center}
+#summary td:first-child{text-align:left}
+.moves{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow:auto;margin-top:12px}
+.moves .on{border-color:var(--brass);border-width:2px}

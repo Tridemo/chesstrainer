@@ -1,8 +1,8 @@
 // Library screen: package grid, create/edit dialog, move-tree editor, game archive.
-import { parseTrees, addMove, writePgn } from './pgn.js?v=7';
-import { getPackages, savePackage } from './packages.js?v=7';
-import { openingName } from './openings.js?v=7';
-import { pieceUrl } from './settings.js?v=7';
+import { parseTrees, addMove, writePgn } from './pgn.js?v=8';
+import { getPackages, savePackage } from './packages.js?v=8';
+import { openingName } from './openings.js?v=8';
+import { pieceUrl } from './settings.js?v=8';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -165,7 +165,7 @@ export function initLibrary({ Chess, db, drawBoard, openReview, onChange }) {
     const reviews = await db.reviews.bulkGet(games.map(g => g.id));
     $('games').replaceChildren(...games.map((g, i) => el('button', {
       textContent: `${new Date(g.date).toLocaleDateString()} · ${g.color === 'w' ? 'White' : 'Black'} vs ${g.elo} · ${g.result}` +
-        `${reviews[i] ? ` · ${reviews[i].accuracy}%` : ''} · ${g.start}`,
+        `${reviews[i] ? ` · ${reviews[i].accuracy[g.color] ?? reviews[i].accuracy}%` : ''} · ${g.start}`,
       onclick: () => openReview(g) })));
     if (!games.length) $('games').textContent = 'No games match.';
   }

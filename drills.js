@@ -9,7 +9,7 @@ const ENDGAMES = [
 
 // Turn flagged review moves into cards
 export async function addMistakes(db, review, me) {
-  for (const m of review.moves.filter(m => m.drop >= 10)) {
+  for (const m of review.moves.filter(m => m.drop >= 10 && m.color === me && m.best)) {
     const id = 't|' + m.fen.split(' ').slice(0, 4).join(' ');
     if (await db.cards.get(id)) continue;
     const tag = ['mate', 'undefended', 'fork', 'pin', 'skewer'].find(t => m.text.includes(t)) ?? 'other';
@@ -95,7 +95,7 @@ export function initDrills({ Chess, db, drawBoard, addPoint, onChange, stopStudy
 
 // One request per game to any OpenAI-compatible endpoint (Gemini, Groq, Ollama)
 export async function polish(review, { url, model, key }) {
-  const flagged = review.moves.filter(m => m.text);
+  const flagged = review.moves.filter(m => m.drop >= 5);
   if (!flagged.length) return;
   const res = await fetch(url, {
     method: 'POST',

@@ -1,17 +1,18 @@
 // App entry point. Sections: homepage, practice game, review, sync.
 // Tunable numbers live in config.js. See README.md for the file map.
 import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
-import {review,analyse} from './review.js?v=7';
-import {openingName,packageNames} from './openings.js?v=7';
-import {pieceUrl,reloadSettings} from './settings.js?v=7';
-import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=7';
-import {repertoireReply} from './packages.js?v=7';
-import {initLibrary} from './library.js?v=7';
-import {initDrills,addMistakes,polish} from './drills.js?v=7';
-import {initStudy} from './study.js?v=7';
-import {initSync,markChanged} from './sync.js?v=7';
-import {db,addPoint,addGame,migrate,exportFile} from './db.js?v=7';
-import {maiaMove,loadMaia} from './maia.js?v=7';
+import {review,analyse} from './review.js?v=8';
+import {initGameView} from './gameview.js?v=8';
+import {openingName,isBook,packageNames} from './openings.js?v=8';
+import {pieceUrl,reloadSettings} from './settings.js?v=8';
+import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=8';
+import {repertoireReply} from './packages.js?v=8';
+import {initLibrary} from './library.js?v=8';
+import {initDrills,addMistakes,polish} from './drills.js?v=8';
+import {initStudy} from './study.js?v=8';
+import {initSync,markChanged} from './sync.js?v=8';
+import {db,addPoint,addGame,migrate,exportFile} from './db.js?v=8';
+import {maiaMove,loadMaia} from './maia.js?v=8';
 window.appReady=true; // tells the startup check in index.html that all files loaded
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -83,6 +84,7 @@ const saveLlm=()=>save('ct_llm',{preset:$('preset').value,model:$('llmModel').va
 $('llmModel').onchange=$('llmKey').onchange=saveLlm;
 
 /* Practice */
+var view; // review screen, created below
 let chess=new Chess(), me='w', sel=null, over=true, inBook=true, gameId=0;
 $('elo').value=load('ct_elo',1200);
 $('eloOut').textContent=$('elo').value;
@@ -112,6 +114,7 @@ let customNames=new Map();
 const refreshNames=()=>packageNames(Chess,db).then(n=>{customNames=n;draw()}).catch(()=>{});
 
 function draw(marks={}){
+  if(view?.active) return; // the review screen owns the board
   $('playName').textContent=openingName(chess.history({verbose:true}).map(m=>({fen:m.after})),customNames);
   drawBoard($('board'),chess,me,sel,marks,click);
   $('moves').textContent=chess.pgn();
@@ -195,7 +198,7 @@ function finish(){
 $('new').onclick=()=>{
   const s=$('side').value;
   me=s==='r'?(Math.random()<.5?'w':'b'):s;
-  chess=new Chess();$('list').replaceChildren();sel=null;over=false;inBook=true;gameId++;
+  chess=new Chess();view.close();sel=null;over=false;inBook=true;gameId++;
   $('status').textContent='Your move.';
   draw();
   loadMaia().catch(()=>{});
@@ -204,49 +207,33 @@ $('new').onclick=()=>{
 };
 $('end').onclick=finish;
 
-/* Review */
-function show(r){
-  const pgn=chess.pgn(); // the reviewed game
-  $('status').textContent=`Accuracy ${r.accuracy}%. Tap a move: red is what you played, green is better.`;
-  const flagged=r.moves.filter(m=>m.drop>=5||m.label==='Great');
-  const count=l=>r.moves.filter(m=>m.label===l).length;
-  const sum=document.createElement('p');
-  sum.textContent=['Great','Best','Good','Inaccuracy','Mistake','Blunder'].map(l=>`${l}: ${count(l)}`).join(' · ');
-  $('list').replaceChildren(sum,...flagged.map(m=>{
-    const b=document.createElement('button');
-    b.textContent=`${m.number}. ${m.san}: ${m.label}. ${m.text}`;
-    b.onclick=()=>{
-      // Step back from the end of the game, so the opening name matches this move
-      chess=new Chess();chess.loadPgn(pgn);sel=null;
-      while(chess.history().length&&chess.fen()!==m.fen) chess.undo();
-      draw(m.drop?{[m.from]:'bad',[m.to]:'bad',[m.best.from]:'best',[m.best.to]:'best'}:{[m.from]:'best',[m.to]:'best'});
-      $('board').scrollIntoView({behavior:'smooth'});
-    };
-    return b;
-  }));
-}
+/* Review (the screen itself is in gameview.js) */
+view=initGameView({Chess,drawBoard,getNames:()=>customNames});
 $('rev').onclick=async()=>openReview(await db.games.orderBy('date').last());
 async function openReview(game){
   if(!over){$('status').textContent='Finish the current game first.';return}
   if(!game){$('status').textContent='No saved games yet.';return}
   const id=++gameId;
-  me=game.color;$('list').replaceChildren();
+  view.close();me=game.color;sel=null;chess=new Chess();chess.loadPgn(game.pgn);draw();
   try{
+    customNames=await packageNames(Chess,db);
     let r=await db.reviews.get(game.id);
-    if(!r){
-      r=await review(Chess,game.pgn,game.color,(fen,depth)=>{
+    if(r?.v!==2){ // no review yet, or one from the older format
+      r=await review(Chess,game.pgn,(fen,depth)=>{
         if(id!==gameId) throw new Error('cancelled');
         return analyse(fen,depth);
-      },(i,n)=>$('status').textContent=`Analyzing your move ${i} of ${n}…`);
+      },(i,n)=>$('status').textContent=`Analyzing move ${i} of ${n}…`,fen=>isBook(fen,customNames));
       r.id=game.id;
       const url=$('preset').value.split('|')[0];
       if(url) await polish(r,{url,model:$('llmModel').value,key:$('llmKey').value}).catch(()=>{});
       await db.reviews.put(r);
     }
     await addMistakes(db,r,game.color);
-    if(id===gameId){chess=new Chess();chess.loadPgn(game.pgn);await refreshNames();show(r)}
+    if(id!==gameId) return;
+    $('status').textContent='Game review';
+    view.show(r,game.color);
   }catch(e){if(id===gameId) $('status').textContent=`Review failed: ${e.message}`}
-};
+}
 /* Sync */
 $('export').onclick=exportFile;
 draw();
