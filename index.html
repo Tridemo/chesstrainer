@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess Trainer</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;600;700&family=Merriweather:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <header><button id="homeLink" data-view="home" aria-label="Go to the home screen">
@@ -57,29 +57,29 @@
       <p id="syncMsg" class="dim" role="status"></p>
     </fieldset>
   </section>
-  <p class="dim">App version 8</p>
+  <p class="dim">App version 9</p>
 </main>
 
 <main id="play" hidden>
   <div class="row">
     <label>Play as <select id="side"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
-    <label>Bot rating <b id="eloOut"></b> <input id="elo" type="range" min="600" max="2500" step="50"></label>
     <button class="go" id="new">New game</button>
     <button id="end">Finish game</button>
     <button id="rev">Review last game</button>
   </div>
   <p id="status" aria-live="polite">Choose your settings and start a game.</p>
-  <p id="playName" class="opening" aria-live="polite"></p>
-  <div class="boardwrap"><div id="evalbar" hidden><i></i></div><div id="board" class="board"></div></div>
-  <p id="moves" class="dim"></p>
-  <section id="review" hidden>
-    <div class="row"><button id="first" aria-label="First">⏮</button><button id="prev" aria-label="Previous">◀</button><button id="next" aria-label="Next">▶</button><button id="last" aria-label="Last">⏭</button><button id="showBest">Show Best</button><button id="retry">Retry</button></div>
-    <p id="coach" class="coach" aria-live="polite"></p>
-    <div id="graph" aria-label="Evaluation graph"></div>
-    <div id="summary"></div>
-    <div id="list" class="moves"></div>
-  </section>
-  <details>
+  <div class="playgrid">
+    <div class="playleft">
+      <div class="opponent box">
+        <span class="avatar" aria-hidden="true">🤖</span>
+        <div class="who">
+          <input id="botName" aria-label="Opponent name">
+          <label>ELO <b id="eloOut"></b><input id="elo" type="range" min="600" max="2500" step="50"></label>
+        </div>
+        <img id="youPlay" alt="">
+      </div>
+      <div class="boardwrap"><div id="evalbar" hidden><i></i></div><div id="board" class="board"></div></div>
+      <details>
     <summary>Coach wording (optional, free tiers)</summary>
     <p class="dim">Leave the URL empty to use the built-in notes. Don't enable billing on the account.</p>
     <div class="row">
@@ -91,11 +91,25 @@
       <input id="llmKey" type="password" aria-label="API key" placeholder="API key">
     </div>
   </details>
-  <details>
+      <details>
     <summary>Lichess token (for book moves)</summary>
     <p class="dim">Create a token with no scopes in your Lichess preferences. It stays in this browser.</p>
     <input id="token" type="password" aria-label="Lichess token" autocomplete="off">
   </details>
+    </div>
+    <aside class="side-panel box">
+      <div class="opening-head"><small>OPENING</small><p id="playName" class="opening" aria-live="polite"></p></div>
+      <div class="row"><button id="back" aria-label="Back one move">◀</button><button id="fwd" aria-label="Forward one move">▶</button></div>
+      <div id="moves"></div>
+      <section id="review" hidden>
+    <div class="row"><button id="first" aria-label="First">⏮</button><button id="prev" aria-label="Previous">◀</button><button id="next" aria-label="Next">▶</button><button id="last" aria-label="Last">⏭</button><button id="showBest">Show Best</button><button id="retry">Retry</button></div>
+    <p id="coach" class="coach" aria-live="polite"></p>
+    <div id="graph" aria-label="Evaluation graph"></div>
+    <div id="summary"></div>
+    <div id="list" class="moves"></div>
+  </section>
+    </aside>
+  </div>
 </main>
 
 <main id="study" hidden>
@@ -155,7 +169,7 @@
 <script>
 /* Startup check: if the app can't start, say why on screen */
 (() => {
-  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','sync.js','gameview.js','openings.js','openings-data.js','study.js','styles.css'];
+  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','sync.js','gameview.js','board.js','openings.js','openings-data.js','study.js','styles.css'];
   let error = '';
   addEventListener('error', e => { if (e.message) error = e.message; });
   setTimeout(async () => {
@@ -171,6 +185,6 @@
   }, 6000);
 })();
 </script>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

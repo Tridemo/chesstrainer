@@ -1,18 +1,19 @@
 // App entry point. Sections: homepage, practice game, review, sync.
 // Tunable numbers live in config.js. See README.md for the file map.
 import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
-import {review,analyse} from './review.js?v=8';
-import {initGameView} from './gameview.js?v=8';
-import {openingName,isBook,packageNames} from './openings.js?v=8';
-import {pieceUrl,reloadSettings} from './settings.js?v=8';
-import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=8';
-import {repertoireReply} from './packages.js?v=8';
-import {initLibrary} from './library.js?v=8';
-import {initDrills,addMistakes,polish} from './drills.js?v=8';
-import {initStudy} from './study.js?v=8';
-import {initSync,markChanged} from './sync.js?v=8';
-import {db,addPoint,addGame,migrate,exportFile} from './db.js?v=8';
-import {maiaMove,loadMaia} from './maia.js?v=8';
+import {review,analyse} from './review.js?v=9';
+import {drawBoard} from './board.js?v=9';
+import {initGameView} from './gameview.js?v=9';
+import {openingName,isBook,packageNames} from './openings.js?v=9';
+import {pieceUrl,reloadSettings} from './settings.js?v=9';
+import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=9';
+import {repertoireReply} from './packages.js?v=9';
+import {initLibrary} from './library.js?v=9';
+import {initDrills,addMistakes,polish} from './drills.js?v=9';
+import {initStudy} from './study.js?v=9';
+import {initSync,markChanged} from './sync.js?v=9';
+import {db,addPoint,addGame,migrate,exportFile} from './db.js?v=9';
+import {maiaMove,loadMaia} from './maia.js?v=9';
 window.appReady=true; // tells the startup check in index.html that all files loaded
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -86,29 +87,12 @@ $('llmModel').onchange=$('llmKey').onchange=saveLlm;
 /* Practice */
 var view; // review screen, created below
 let chess=new Chess(), me='w', sel=null, over=true, inBook=true, gameId=0;
+const fillElo=()=>{const s=$('elo');s.style.setProperty('--p',(s.value-s.min)/(s.max-s.min)*100+'%');$('eloOut').textContent=s.value};
 $('elo').value=load('ct_elo',1200);
-$('eloOut').textContent=$('elo').value;
-$('elo').oninput=()=>{$('eloOut').textContent=$('elo').value;save('ct_elo',+$('elo').value);markChanged()};
+fillElo();
+$('elo').oninput=()=>{fillElo();save('ct_elo',+$('elo').value);markChanged()};
 $('token').value=load('ct_token','');
 $('token').onchange=()=>save('ct_token',$('token').value.trim());
-
-function drawBoard(el,chess,me,sel,marks,onClick){
-  const files=[...'abcdefgh'], ranks=[8,7,6,5,4,3,2,1];
-  if(me==='b'){files.reverse();ranks.reverse()}
-  const hints=sel?chess.moves({square:sel,verbose:true}).map(m=>m.to):[];
-  el.replaceChildren(...ranks.flatMap(r=>files.map(f=>{
-    const sq=f+r, p=chess.get(sq), b=document.createElement('button');
-    b.className=[('abcdefgh'.indexOf(f)+r)%2?'d':'',sq===sel?'sel':'',hints.includes(sq)?'hint':'',marks[sq]??''].join(' ');
-    b.setAttribute('aria-label',sq+(p?` ${p.color==='w'?'white':'black'} ${p.type}`:''));
-    if(p){const img=new Image();img.alt='';img.dataset.piece=p.color+p.type.toUpperCase();img.src=pieceUrl(img.dataset.piece);b.append(img)}
-    // Coordinates follow the view: files/ranks are already reversed for Black
-    const label=(cls,text)=>{const s=document.createElement('span');s.className='coord '+cls;s.textContent=text;s.setAttribute('aria-hidden','true');b.append(s)};
-    if(f===files[0]) label('rank',r);
-    if(r===ranks[7]) label('file',f);
-    b.onclick=()=>onClick(sq,hints);
-    return b;
-  })));
-}
 
 let customNames=new Map();
 const refreshNames=()=>packageNames(Chess,db).then(n=>{customNames=n;draw()}).catch(()=>{});
@@ -116,14 +100,44 @@ const refreshNames=()=>packageNames(Chess,db).then(n=>{customNames=n;draw()}).ca
 function draw(marks={}){
   if(view?.active) return; // the review screen owns the board
   $('playName').textContent=openingName(chess.history({verbose:true}).map(m=>({fen:m.after})),customNames);
-  drawBoard($('board'),chess,me,sel,marks,click);
-  $('moves').textContent=chess.pgn();
+  const history=chess.history({verbose:true});
+  if(viewPly===null) drawBoard($('board'),chess,me,sel,marks,click);
+  else{ // looking back at an earlier position
+    const past=new Chess();
+    for(const m of history.slice(0,viewPly)) past.move(m.san);
+    drawBoard($('board'),past,me,null,marks,()=>{});
+  }
+  moveList(history);
+  $('youPlay').dataset.piece=me+'P';$('youPlay').src=pieceUrl(me+'P');$('youPlay').alt=`You play ${me==='w'?'White':'Black'}`;
 }
 
-function click(sq,hints){
+/* Move list: one row per turn. Tap a move to look back at it */
+let viewPly=null; // null = the live position
+function look(ply){
+  viewPly=ply>=chess.history().length?null:Math.max(0,ply);sel=null;draw();
+}
+function moveList(history){
+  const items=[];
+  history.forEach((m,i)=>{
+    if(i%2===0) items.push(Object.assign(document.createElement('span'),{textContent:`${i/2+1}.`}));
+    const b=Object.assign(document.createElement('button'),{textContent:m.san,onclick:()=>look(i+1)});
+    if(i+1===(viewPly??history.length)) b.className='on';
+    items.push(b);
+  });
+  $('moves').replaceChildren(...items);
+  if(viewPly===null) $('moves').scrollTop=$('moves').scrollHeight;
+}
+$('back').onclick=()=>look((viewPly??chess.history().length)-1);
+$('fwd').onclick=()=>look((viewPly??chess.history().length)+1);
+
+/* Opponent bar: editable name and rating slider */
+$('botName').value=load('ct_botname','KASPAROV');
+$('botName').onchange=()=>save('ct_botname',$('botName').value.trim()||'KASPAROV');
+
+function click(sq,hints,promotion){
   if(over||chess.turn()!==me) return;
   if(hints.includes(sq)){
-    chess.move({from:sel,to:sq,promotion:'q'});
+    chess.move({from:sel,to:sq,promotion});
     sel=null;draw();
     chess.isGameOver()?finish():bot();
     return;
@@ -176,7 +190,7 @@ async function bot(){
   }
   await new Promise(r=>setTimeout(r,600));
   if(id!==gameId||over) return;
-  const done=chess.move(san);
+  const done=chess.move(san);viewPly=null;sel=null;
   $('status').textContent=`Your move. Bot played ${done.san} (${note}).`;
   draw();
   if(chess.isGameOver()) finish();
@@ -198,7 +212,7 @@ function finish(){
 $('new').onclick=()=>{
   const s=$('side').value;
   me=s==='r'?(Math.random()<.5?'w':'b'):s;
-  chess=new Chess();view.close();sel=null;over=false;inBook=true;gameId++;
+  chess=new Chess();viewPly=null;view.close();sel=null;over=false;inBook=true;gameId++;
   $('status').textContent='Your move.';
   draw();
   loadMaia().catch(()=>{});
@@ -214,7 +228,7 @@ async function openReview(game){
   if(!over){$('status').textContent='Finish the current game first.';return}
   if(!game){$('status').textContent='No saved games yet.';return}
   const id=++gameId;
-  view.close();me=game.color;sel=null;chess=new Chess();chess.loadPgn(game.pgn);draw();
+  view.close();me=game.color;sel=null;viewPly=null;chess=new Chess();chess.loadPgn(game.pgn);draw();
   try{
     customNames=await packageNames(Chess,db);
     let r=await db.reviews.get(game.id);
@@ -241,7 +255,7 @@ await migrate(key);
 await home();
 initSync(()=>{ // newer data arrived from another device
   reloadSettings();
-  $('elo').value=load('ct_elo',1200);$('eloOut').textContent=$('elo').value;
+  $('elo').value=load('ct_elo',1200);fillElo();
   home();refreshNames();
   if(!$('library').hidden&&$('editor').hidden) library.open();
 });

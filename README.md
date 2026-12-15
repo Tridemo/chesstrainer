@@ -14,3 +14,4 @@
 | openings.js / openings-data.js | opening name display |
 | sync.js | GitHub Gist cloud sync |
 | gameview.js | game review screen |
+| board.js | chessboard: highlights, promotion, arrows |

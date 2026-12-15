@@ -1,4 +1,4 @@
-import { POINTS } from './config.js?v=8';
+import { POINTS } from './config.js?v=9';
 // Local database (IndexedDB) and Gist sync. Rows are append-only, merged by id.
 import Dexie from 'https://cdn.jsdelivr.net/npm/dexie@4.0.8/+esm';
 

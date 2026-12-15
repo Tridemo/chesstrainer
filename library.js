@@ -1,8 +1,8 @@
 // Library screen: package grid, create/edit dialog, move-tree editor, game archive.
-import { parseTrees, addMove, writePgn } from './pgn.js?v=8';
-import { getPackages, savePackage } from './packages.js?v=8';
-import { openingName } from './openings.js?v=8';
-import { pieceUrl } from './settings.js?v=8';
+import { parseTrees, addMove, writePgn } from './pgn.js?v=9';
+import { getPackages, savePackage } from './packages.js?v=9';
+import { openingName } from './openings.js?v=9';
+import { pieceUrl } from './settings.js?v=9';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -101,11 +101,11 @@ export function initLibrary({ Chess, db, drawBoard, openReview, onChange }) {
     node = roots[i]; sel = null; show();
   }
   function show() {
-    drawBoard($('edBoard'), new Chess(node.fen), pkg.color[0], sel, {}, (sq, hints) => {
-      if (hints.includes(sq)) { node = addMove(Chess, node, { from: sel, to: sq, promotion: 'q' }); sel = null; }
+    drawBoard($('edBoard'), new Chess(node.fen), pkg.color[0], sel, {}, (sq, hints, promotion) => {
+      if (hints.includes(sq)) { node = addMove(Chess, node, { from: sel, to: sq, promotion }); sel = null; }
       else sel = sq;
       show();
-    });
+    }, node.parent ? node : null);
     const path = [];
     for (let n = node; n.parent; n = n.parent) path.unshift(n.san);
     const steps = [];

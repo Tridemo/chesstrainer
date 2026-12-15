@@ -1,9 +1,9 @@
 // Study mode: opening lines drilled move by move, scheduled with FSRS.
 import { createEmptyCard, fsrs, Rating } from 'https://cdn.jsdelivr.net/npm/ts-fsrs@4.7.0/+esm';
 
-import { parseTrees } from './pgn.js?v=8';
-import { getPackages } from './packages.js?v=8';
-import { openingName, packageNames } from './openings.js?v=8';
+import { parseTrees } from './pgn.js?v=9';
+import { getPackages } from './packages.js?v=9';
+import { openingName, packageNames } from './openings.js?v=9';
 
 const posKey = fen => fen.split(' ').slice(0, 4).join(' ');
 
@@ -105,7 +105,7 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
       last_review: card.last_review.toISOString(), updated: now.toISOString() });
   }
 
-  async function click(sq, hints) {
+  async function click(sq, hints, promotion) {
     if (!line || chess.turn() !== color || step >= line.moves.length) return;
     if (!hints.includes(sq)) {
       sel = chess.get(sq)?.color === color ? sq : null;
@@ -113,7 +113,7 @@ export function initStudy({ Chess, db, addPoint, drawBoard, onChange }) {
     }
     const want = line.moves[step], from = sel;
     sel = null;
-    if (from !== want.from || sq !== want.to) {
+    if (from !== want.from || sq !== want.to || (want.promotion && promotion !== want.promotion)) {
       misses++;
       say(misses > 1 ? '✗ Move the highlighted piece to the highlighted square.' : '✗ Try the highlighted piece.');
       draw();

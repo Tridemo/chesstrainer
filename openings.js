@@ -1,7 +1,7 @@
 // Opening names. The name "sticks": it is the latest named position in the moves played.
-import BOOK from './openings-data.js?v=8';
-import { getPackages } from './packages.js?v=8';
-import { parseLines } from './study.js?v=8';
+import BOOK from './openings-data.js?v=9';
+import { getPackages } from './packages.js?v=9';
+import { parseLines } from './study.js?v=9';
 
 const key = fen => fen.split(' ').slice(0, 3).join(' ');
 

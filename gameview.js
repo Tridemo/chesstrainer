@@ -1,6 +1,6 @@
 // Review screen: eval bar and graph, badges, best-move arrow, move list, Retry.
-import { LABELS, winPct } from './review.js?v=8';
-import { openingName } from './openings.js?v=8';
+import { LABELS, winPct } from './review.js?v=9';
+import { openingName } from './openings.js?v=9';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -22,15 +22,15 @@ export function initGameView({ Chess, drawBoard, getNames }) {
   function draw() {
     const m = data.moves[ply - 1], before = mode !== 'view';
     const chess = new Chess(!m ? data.moves[0].fen : before ? m.fen : m.after);
-    drawBoard($('board'), chess, me, sel, {}, (sq, hints) => {
+    drawBoard($('board'), chess, me, sel, {}, (sq, hints, promotion) => {
       if (mode !== 'retry') return;
       if (!hints.includes(sq)) { sel = chess.get(sq)?.color === m.color ? sq : null; return draw(); }
-      const ok = sel === m.best.from && sq === m.best.to;
+      const ok = sel === m.best.from && sq === m.best.to && (!m.best.promotion || promotion === m.best.promotion);
       sel = null;
       if (ok) mode = 'best';
       draw();
       $('coach').textContent = ok ? 'Correct! That is the best move.' : 'Not quite. Try again.';
-    });
+    }, (before ? data.moves[ply - 2] : m) ?? null); // tint the last move shown
     const bad = m && ['Inaccuracy', 'Mistake', 'Blunder'].includes(m.label);
     if (m && !before) $('board').querySelector(`[aria-label^="${m.to}"]`)?.append(chip(m.label));
     if (m?.best && (mode === 'best' || (mode === 'view' && bad))) arrow(m.best);
@@ -69,7 +69,7 @@ export function initGameView({ Chess, drawBoard, getNames }) {
   $('last').onclick = () => go(data.moves.length);
   $('showBest').onclick = () => { mode = 'best'; sel = null; draw(); };
   $('retry').onclick = () => { mode = 'retry'; sel = null; draw(); };
-  const toggle = on => { for (const id of ['review', 'evalbar']) $(id).hidden = !on; $('moves').hidden = on; };
+  const toggle = on => { for (const id of ['review', 'evalbar']) $(id).hidden = !on; $('moves').hidden = on; $('back').parentElement.hidden = on; };
 
   return {
     get active() { return !!data; },

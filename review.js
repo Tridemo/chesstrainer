@@ -1,5 +1,5 @@
 // Stockfish game review (runs in the browser): labels, accuracy and coach notes for both sides.
-import { REVIEW } from './config.js?v=8';
+import { REVIEW } from './config.js?v=9';
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 export const LABELS = { Brilliant: ['!!', '#14b8c4'], Great: ['!', '#3b82f6'], Best: ['★', '#2f9e44'],

@@ -31,10 +31,10 @@ export function initDrills({ Chess, db, drawBoard, addPoint, onChange, stopStudy
   function play(chess, me, judge, marks = () => ({})) {
     const id = run;
     let sel = null, busy = false;
-    const draw = () => board(chess, me, sel, marks(), async (sq, hints) => {
+    const draw = () => board(chess, me, sel, marks(), async (sq, hints, promotion) => {
       if (busy || id !== run) return;
       if (!hints.includes(sq)) { sel = chess.get(sq)?.color === me ? sq : null; return draw(); }
-      const move = { from: sel, to: sq, promotion: 'q' };
+      const move = { from: sel, to: sq, promotion };
       sel = null; busy = true;
       try { if (await judge(move) === false) draw(); }
       catch (e) { say(`Drill failed: ${e.message}`); }
@@ -52,9 +52,9 @@ export function initDrills({ Chess, db, drawBoard, addPoint, onChange, stopStudy
     let misses = 0;
     say(`Find the better move (${c.tag}).`);
     play(chess, c.color, async m => {
-      const ok = m.from === c.best.from && m.to === c.best.to;
+      const ok = m.from === c.best.from && m.to === c.best.to && (!c.best.promotion || m.promotion === c.best.promotion);
       if (!ok) { misses++; say('✗ Try again.'); return false; }
-      chess.move({ ...m, promotion: c.best.promotion ?? 'q' });
+      chess.move(m);
       const now = new Date();
       const next = fsrs().next(c, now, misses ? Rating.Again : Rating.Good).card;
       await db.cards.put({ ...c, ...next, due: next.due.toISOString(),
