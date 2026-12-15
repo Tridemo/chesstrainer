@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess Trainer</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;600;700&family=Merriweather:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <header><button id="homeLink" data-view="home" aria-label="Go to the home screen">
@@ -57,26 +57,27 @@
       <p id="syncMsg" class="dim" role="status"></p>
     </fieldset>
   </section>
-  <p class="dim">App version 9</p>
+  <p class="dim">App version 10</p>
 </main>
 
 <main id="play" hidden>
-  <div class="row">
-    <label>Play as <select id="side"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
-    <button class="go" id="new">New game</button>
-    <button id="end">Finish game</button>
-    <button id="rev">Review last game</button>
-  </div>
-  <p id="status" aria-live="polite">Choose your settings and start a game.</p>
-  <div class="playgrid">
+  <div class="row"><button id="rev">Review last game</button></div>
+  <div class="playgrid" id="playgrid">
     <div class="playleft">
+      <p id="status" aria-live="polite">Press play to start a game.</p>
       <div class="opponent box">
         <span class="avatar" aria-hidden="true">🤖</span>
         <div class="who">
-          <input id="botName" aria-label="Opponent name">
+          <b class="botname">Kasparov</b>
           <label>ELO <b id="eloOut"></b><input id="elo" type="range" min="600" max="2500" step="50"></label>
         </div>
-        <img id="youPlay" alt="">
+        <div class="start">
+          <div id="colors" role="group" aria-label="Choose your color">
+            <button data-color="w">White</button><button data-color="b">Black</button><button data-color="r">Random</button>
+          </div>
+          <button id="play-btn" class="go" aria-label="Play" aria-expanded="false">▶</button>
+        </div>
+        <p id="voice" class="voice" aria-live="polite">…</p>
       </div>
       <div class="boardwrap"><div id="evalbar" hidden><i></i></div><div id="board" class="board"></div></div>
       <details>
@@ -108,6 +109,11 @@
     <div id="summary"></div>
     <div id="list" class="moves"></div>
   </section>
+      <div class="tracker-foot">
+        <button id="reviewGame" class="go" hidden>Review</button>
+        <button id="flag" aria-label="Resign" title="Resign" hidden>⚑</button>
+        <div id="confirm" hidden>Resign game? <button id="yes">Confirm</button> <button id="no">Cancel</button></div>
+      </div>
     </aside>
   </div>
 </main>
@@ -124,6 +130,7 @@
 </main>
 
 <main id="library" hidden>
+  <div id="reviewHost"></div>
   <h2>Opening packages</h2>
   <div class="row">
     <select id="pkgFilter" aria-label="Filter by color"><option value="">All</option><option value="white">White</option><option value="black">Black</option></select>
@@ -169,7 +176,7 @@
 <script>
 /* Startup check: if the app can't start, say why on screen */
 (() => {
-  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','sync.js','gameview.js','board.js','openings.js','openings-data.js','study.js','styles.css'];
+  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','sync.js','gameview.js','board.js','kaspar.js','voicelines.js','openings.js','openings-data.js','study.js','styles.css'];
   let error = '';
   addEventListener('error', e => { if (e.message) error = e.message; });
   setTimeout(async () => {
@@ -185,6 +192,6 @@
   }, 6000);
 })();
 </script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

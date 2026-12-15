@@ -147,3 +147,20 @@ fieldset.syncbox{display:block;background:var(--panel)}
 .promo{position:absolute;inset:0;background:#0006;z-index:5}
 .promo div{position:absolute;width:12.5%;display:flex;flex-direction:column}
 .board .promo button{background:#fff;color:#000;border:1px solid #999;box-shadow:0 0 6px #0008}
+
+/* ---------- Start control, voice box and tracker footer ---------- */
+.opponent{flex-wrap:wrap}
+.botname{display:block;text-transform:uppercase}
+.start{display:flex;align-items:center;gap:6px}
+#play-btn{width:44px;height:44px;padding:0}
+#colors{display:flex;gap:4px;max-width:0;opacity:0;overflow:hidden;visibility:hidden;transition:max-width .3s,opacity .3s,visibility .3s}
+#colors.open{max-width:260px;opacity:1;visibility:visible}
+.voice{flex-basis:100%;height:3.6em;overflow:auto;margin:0;padding:6px 10px;border:2px solid var(--edge);border-radius:8px;background:var(--bg);font-size:.9rem;line-height:1.45}
+#elo:disabled{opacity:.4;filter:grayscale(1);pointer-events:none}
+.board.locked button{cursor:default}
+.side-panel{display:flex;flex-direction:column;gap:8px}
+.tracker-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;border-top:2px solid var(--edge);padding-top:8px}
+#flag{margin-left:auto}
+#confirm{flex-basis:100%;text-align:right}
+.reviewing .start,.reviewing .voice,#playgrid.reviewing .tracker-foot{display:none}
+#games button.selected{border:2px solid var(--brass)}

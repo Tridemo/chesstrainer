@@ -15,3 +15,5 @@
 | sync.js | GitHub Gist cloud sync |
 | gameview.js | game review screen |
 | board.js | chessboard: highlights, promotion, arrows |
+| voicelines.js | Kasparov’s lines: edit these |
+| kaspar.js | when Kasparov speaks |

@@ -1,19 +1,21 @@
 // App entry point. Sections: homepage, practice game, review, sync.
 // Tunable numbers live in config.js. See README.md for the file map.
 import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
-import {review,analyse} from './review.js?v=9';
-import {drawBoard} from './board.js?v=9';
-import {initGameView} from './gameview.js?v=9';
-import {openingName,isBook,packageNames} from './openings.js?v=9';
-import {pieceUrl,reloadSettings} from './settings.js?v=9';
-import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=9';
-import {repertoireReply} from './packages.js?v=9';
-import {initLibrary} from './library.js?v=9';
-import {initDrills,addMistakes,polish} from './drills.js?v=9';
-import {initStudy} from './study.js?v=9';
-import {initSync,markChanged} from './sync.js?v=9';
-import {db,addPoint,addGame,migrate,exportFile} from './db.js?v=9';
-import {maiaMove,loadMaia} from './maia.js?v=9';
+import {review,analyse,winPct,isSacrifice} from './review.js?v=10';
+import {say,gameStarted,gameEnded,openingSeen} from './kaspar.js?v=10';
+import {REVIEW} from './config.js?v=10';
+import {drawBoard} from './board.js?v=10';
+import {initGameView} from './gameview.js?v=10';
+import {openingName,isBook,packageNames} from './openings.js?v=10';
+import {pieceUrl,reloadSettings} from './settings.js?v=10';
+import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=10';
+import {repertoireReply} from './packages.js?v=10';
+import {initLibrary} from './library.js?v=10';
+import {initDrills,addMistakes,polish} from './drills.js?v=10';
+import {initStudy} from './study.js?v=10';
+import {initSync,markChanged} from './sync.js?v=10';
+import {db,addPoint,addGame,migrate,exportFile} from './db.js?v=10';
+import {maiaMove,loadMaia} from './maia.js?v=10';
 window.appReady=true; // tells the startup check in index.html that all files loaded
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -58,6 +60,7 @@ $('prevMonth').onclick=()=>changeMonth(-1);
 $('nextMonth').onclick=()=>changeMonth(1);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
   study.stop();drills.stop();
+  leaveReview();
   for(const v of ['home','play','study','library','settings']) $(v).hidden=v!==b.dataset.view;
   home();
   if(b.dataset.view==='library') library.open().catch(e=>$('edMsg').textContent=`Library failed: ${e.message}`);
@@ -72,7 +75,7 @@ function show_(view){
   for(const v of ['home','play','study','library','settings']) $(v).hidden=v!==view;
 }
 const library=initLibrary({Chess,db,drawBoard,onChange:()=>{home()},
-  openReview:g=>{show_('play');openReview(g)}});
+  openReview:g=>openReview(g)});
 const drills=initDrills({Chess,db,drawBoard,stopStudy:()=>study.stop(),
   addPoint:kind=>addPoint(kind,key(new Date())),onChange:()=>{home()}});
 $('dOpen').onclick=()=>{drills.stop();study.start()};
@@ -108,7 +111,7 @@ function draw(marks={}){
     drawBoard($('board'),past,me,null,marks,()=>{});
   }
   moveList(history);
-  $('youPlay').dataset.piece=me+'P';$('youPlay').src=pieceUrl(me+'P');$('youPlay').alt=`You play ${me==='w'?'White':'Black'}`;
+  if(!over) openingSeen($('playName').textContent);
 }
 
 /* Move list: one row per turn. Tap a move to look back at it */
@@ -130,16 +133,15 @@ function moveList(history){
 $('back').onclick=()=>look((viewPly??chess.history().length)-1);
 $('fwd').onclick=()=>look((viewPly??chess.history().length)+1);
 
-/* Opponent bar: editable name and rating slider */
-$('botName').value=load('ct_botname','KASPAROV');
-$('botName').onchange=()=>save('ct_botname',$('botName').value.trim()||'KASPAROV');
+/* Opponent bar: rating slider */
 
 function click(sq,hints,promotion){
   if(over||chess.turn()!==me) return;
   if(hints.includes(sq)){
     chess.move({from:sel,to:sq,promotion});
     sel=null;draw();
-    chess.isGameOver()?finish():bot();
+    if(chess.isGameOver()) finish();
+    else{comment(chess.history({verbose:true}).at(-1));bot()}
     return;
   }
   sel=chess.get(sq)?.color===me?sq:null;
@@ -196,30 +198,94 @@ async function bot(){
   if(chess.isGameOver()) finish();
 }
 
-function finish(){
-  if(over) return;
-  over=true;sel=null;gameId++;
-  const counts=chess.history().length>=MIN_PLIES||chess.isCheckmate();
-  if(counts){
-    addGame({date:new Date().toISOString(),color:me,elo:+$('elo').value,pgn:chess.pgn()},key(new Date()))
-      .then(()=>{home()})
-      .catch(()=>$('status').textContent='Could not save this game. Browser storage is full or blocked.');
-  }
-  $('status').textContent=(chess.isCheckmate()?'Checkmate. ':'Game finished. ')+(counts?'Saved, +5 points.':'Under 10 moves each, so no points.');
-  draw();
+/* ---------- Game lifecycle ---------- */
+let savedGame=null; // the game that just ended, for the Review button
+
+// Start control, rating slider and flag follow whether a game is running
+function setPlaying(playing){
+  $('play-btn').hidden=playing;$('play-btn').setAttribute('aria-expanded','false');
+  $('colors').classList.remove('open');$('elo').disabled=playing;
+  $('board').classList.toggle('locked',!playing);
+  $('flag').hidden=!playing;$('confirm').hidden=true;$('rev').disabled=playing;
+  $('reviewGame').hidden=true;
 }
 
-$('new').onclick=()=>{
-  const s=$('side').value;
-  me=s==='r'?(Math.random()<.5?'w':'b'):s;
-  chess=new Chess();viewPly=null;view.close();sel=null;over=false;inBook=true;gameId++;
-  $('status').textContent='Your move.';
+function startGame(color){
+  me=color==='r'?(Math.random()<.5?'w':'b'):color;
+  chess=new Chess();viewPly=null;view.close();sel=null;over=false;inBook=true;gameId++;savedGame=null;
+  setPlaying(true);gameStarted();
+  $('status').textContent=me==='w'?'Your move.':'Kasparov moves first.';
   draw();
   loadMaia().catch(()=>{});
   refreshNames();
   if(me==='b') bot();
+}
+
+// Live reaction to your move: check, blunder or brilliant
+async function comment(m){
+  const id=gameId;
+  if(chess.inCheck()) say('playerCheck');
+  try{
+    const [best]=await analyse(m.before,10);
+    if(id!==gameId||over) return;
+    const after=new Chess(m.after);
+    if(after.isGameOver()) return;
+    const [reply]=await analyse(m.after,10);
+    if(id!==gameId||over) return;
+    const mine=100-winPct(reply.cp), drop=winPct(best.cp)-mine;
+    if(drop>=REVIEW.blunder) say('playerBlunder');
+    else if(drop<2&&mine>=50&&winPct(best.cp)<97&&isSacrifice(Chess,m)&&!isBook(m.after,customNames)) say('playerBrilliant');
+  }catch{} // commentary is optional
+}
+
+async function finish(resigned){
+  if(over) return;
+  over=true;sel=null;viewPly=null;gameId++;
+  // Who won, and why
+  const loser=resigned?me:chess.isCheckmate()?chess.turn():null;
+  const result=loser?(loser==='w'?'0-1':'1-0'):'1/2-1/2';
+  const reason=resigned?'Resignation':chess.isCheckmate()?'Checkmate':chess.isStalemate()?'Stalemate'
+    :chess.isInsufficientMaterial()?'Insufficient material':chess.isThreefoldRepetition()?'Threefold repetition':'Fifty-move rule';
+  const elo=+$('elo').value, now=new Date(), plies=chess.history().length;
+  chess.header('White',me==='w'?'You':'Kasparov','Black',me==='b'?'You':'Kasparov',
+    'Date',key(now).replaceAll('-','.'),'Result',result,'Termination',reason);
+  setPlaying(false);draw();
+  gameEnded();
+  if(loser) say(loser===me?'gameLoss':'gameWin');
+  const counts=plies>=MIN_PLIES||reason==='Checkmate';
+  $('status').textContent=`${reason}: ${result}.`;
+  if(!plies) return; // nothing to save
+  try{
+    savedGame={date:now.toISOString(),color:me,elo,bot:'Kasparov',result,reason,pgn:chess.pgn()};
+    savedGame.id=await addGame(savedGame,key(now),counts);
+    $('status').textContent+=counts?' Saved, +5 points.':' Saved. Under 10 moves each, so no points.';
+    $('reviewGame').hidden=!over;
+    home();
+  }catch{$('status').textContent='Could not save this game. Browser storage is full or blocked.'}
+}
+
+$('play-btn').onclick=()=>{
+  const open=$('colors').classList.toggle('open');
+  $('play-btn').setAttribute('aria-expanded',open);
 };
-$('end').onclick=finish;
+for(const b of document.querySelectorAll('[data-color]')) b.onclick=()=>startGame(b.dataset.color);
+$('flag').onclick=()=>{$('confirm').hidden=false};
+$('no').onclick=()=>{$('confirm').hidden=true};
+$('yes').onclick=()=>finish(true);
+$('reviewGame').onclick=()=>openReview(savedGame);
+
+/* The review screen is shown inside the Library; these move it there and back */
+function reviewInLibrary(game){
+  show_('library');$('reviewHost').append($('playgrid'));$('playgrid').classList.add('reviewing');
+  $('reviewGame').hidden=true;
+  library.select(game.id);library.open();
+}
+function leaveReview(){
+  if($('playgrid').parentElement===$('play')) return;
+  $('play').append($('playgrid'));$('playgrid').classList.remove('reviewing');
+  gameId++;view.close();chess=new Chess();sel=null;viewPly=null;draw();
+  $('status').textContent='Press play to start a game.';
+}
 
 /* Review (the screen itself is in gameview.js) */
 view=initGameView({Chess,drawBoard,getNames:()=>customNames});
@@ -227,8 +293,10 @@ $('rev').onclick=async()=>openReview(await db.games.orderBy('date').last());
 async function openReview(game){
   if(!over){$('status').textContent='Finish the current game first.';return}
   if(!game){$('status').textContent='No saved games yet.';return}
+  reviewInLibrary(game);
   const id=++gameId;
   view.close();me=game.color;sel=null;viewPly=null;chess=new Chess();chess.loadPgn(game.pgn);draw();
+  if(!chess.history().length){$('status').textContent='This game has no moves.';return}
   try{
     customNames=await packageNames(Chess,db);
     let r=await db.reviews.get(game.id);
@@ -250,6 +318,7 @@ async function openReview(game){
 }
 /* Sync */
 $('export').onclick=exportFile;
+setPlaying(false);
 draw();
 await migrate(key);
 await home();

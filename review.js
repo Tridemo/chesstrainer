@@ -1,5 +1,5 @@
 // Stockfish game review (runs in the browser): labels, accuracy and coach notes for both sides.
-import { REVIEW } from './config.js?v=9';
+import { REVIEW } from './config.js?v=10';
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 export const LABELS = { Brilliant: ['!!', '#14b8c4'], Great: ['!', '#3b82f6'], Best: ['★', '#2f9e44'],
@@ -78,6 +78,13 @@ function coach(Chess, m, label, best, reply) {
   return lead ? `${lead}, ${why}.` : `${label} move, ${why}. ${top.san} was the engine's first choice.`;
 }
 
+// Does this move offer a piece for less than it is worth?
+export function isSacrifice(Chess, m) {
+  const after = new Chess(m.after), takers = after.attackers(m.to, m.color === 'w' ? 'b' : 'w');
+  return 'nbrq'.includes(m.piece) && (VAL[m.captured] ?? 0) < VAL[m.piece] && takers.length > 0 &&
+    (!after.attackers(m.to, m.color).length || takers.some(s => VAL[after.get(s).type] < VAL[m.piece]));
+}
+
 export async function review(Chess, pgn, run, onProgress = () => {}, isBook = () => false) {
   const game = new Chess();
   game.loadPgn(pgn);
@@ -100,11 +107,7 @@ export async function review(Chess, pgn, run, onProgress = () => {}, isBook = ()
     }
     const isBest = best.pv[0] === m.from + m.to + (m.promotion ?? ''), mate = m.san.includes('#');
     if (isBest || mate) drop = 0;
-    // Brilliant: a sound move that offers a piece for less than it is worth
-    const after = new Chess(m.after), them = m.color === 'w' ? 'b' : 'w';
-    const takers = after.attackers(m.to, them);
-    const sacrifice = 'nbrq'.includes(m.piece) && (VAL[m.captured] ?? 0) < VAL[m.piece] && takers.length &&
-      (!after.attackers(m.to, m.color).length || takers.some(s => VAL[after.get(s).type] < VAL[m.piece]));
+    const sacrifice = isSacrifice(Chess, m);
     const label = drop >= REVIEW.blunder ? 'Blunder' : drop >= REVIEW.mistake ? 'Mistake'
       : isBook(m.after) ? 'Book' : drop >= REVIEW.inaccuracy ? 'Inaccuracy'
       : sacrifice && drop < 2 && 100 - winPct(reply.cp) >= 50 && winPct(best.cp) < 97 ? 'Brilliant'

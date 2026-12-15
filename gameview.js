@@ -1,6 +1,6 @@
 // Review screen: eval bar and graph, badges, best-move arrow, move list, Retry.
-import { LABELS, winPct } from './review.js?v=9';
-import { openingName } from './openings.js?v=9';
+import { LABELS, winPct } from './review.js?v=10';
+import { openingName } from './openings.js?v=10';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };

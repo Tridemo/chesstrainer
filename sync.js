@@ -1,5 +1,5 @@
 // Cloud sync through one secret GitHub Gist. Local data is never removed by a sync.
-import { db } from './db.js?v=9';
+import { db } from './db.js?v=10';
 
 const FILE = 'chess-app-sync.json';
 const TABLES = ['activity', 'games', 'reviews', 'cards', 'repertoires'];

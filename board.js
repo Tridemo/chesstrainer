@@ -1,6 +1,6 @@
 // The chessboard used on every screen: squares, coordinates, last-move tint,
 // promotion picker and right-click arrows/highlights.
-import { pieceUrl } from './settings.js?v=9';
+import { pieceUrl } from './settings.js?v=10';
 
 const piece = code => { const i = new Image(); i.alt = ''; i.dataset.piece = code; i.src = pieceUrl(code); return i; };
 

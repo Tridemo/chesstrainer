@@ -1,8 +1,8 @@
 // Library screen: package grid, create/edit dialog, move-tree editor, game archive.
-import { parseTrees, addMove, writePgn } from './pgn.js?v=9';
-import { getPackages, savePackage } from './packages.js?v=9';
-import { openingName } from './openings.js?v=9';
-import { pieceUrl } from './settings.js?v=9';
+import { parseTrees, addMove, writePgn } from './pgn.js?v=10';
+import { getPackages, savePackage } from './packages.js?v=10';
+import { openingName } from './openings.js?v=10';
+import { pieceUrl } from './settings.js?v=10';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -154,23 +154,26 @@ export function initLibrary({ Chess, db, drawBoard, openReview, onChange }) {
   };
 
   /* ---------- Game archive ---------- */
+  let selected = null; // game open in the review above
+
   async function archive() {
     const want = $('fColor').value, res = $('fResult').value, q = $('fText').value.toLowerCase();
     const games = (await db.games.orderBy('date').reverse().toArray()).map(g => {
       const c = new Chess(); c.loadPgn(g.pgn);
-      const result = c.isCheckmate() ? (c.turn() === g.color ? 'Loss' : 'Win') : c.isDraw() ? 'Draw' : 'Unfinished';
+      const result = g.result ? (g.result === '1/2-1/2' ? 'Draw' : (g.result === '1-0') === (g.color === 'w') ? 'Win' : 'Loss')
+        : c.isCheckmate() ? (c.turn() === g.color ? 'Loss' : 'Win') : c.isDraw() ? 'Draw' : 'Unfinished';
       return { ...g, result, start: c.history().slice(0, 8).join(' ') };
     }).filter(g => (!want || g.color === want) && (!res || g.result === res) &&
       `${g.date.slice(0, 10)} ${g.elo} ${g.pgn}`.toLowerCase().includes(q));
     const reviews = await db.reviews.bulkGet(games.map(g => g.id));
     $('games').replaceChildren(...games.map((g, i) => el('button', {
-      textContent: `${new Date(g.date).toLocaleDateString()} · ${g.color === 'w' ? 'White' : 'Black'} vs ${g.elo} · ${g.result}` +
+      textContent: `${new Date(g.date).toLocaleDateString()} · ${g.color === 'w' ? 'White' : 'Black'} vs ${g.bot ?? 'Bot'} (${g.elo}) · ${g.result}${g.reason ? ` by ${g.reason.toLowerCase()}` : ''}` +
         `${reviews[i] ? ` · ${reviews[i].accuracy[g.color] ?? reviews[i].accuracy}%` : ''} · ${g.start}`,
-      onclick: () => openReview(g) })));
+      className: g.id === selected ? 'selected' : '', onclick: () => openReview(g) })));
     if (!games.length) $('games').textContent = 'No games match.';
   }
   for (const id of ['fColor', 'fResult', 'fText']) $(id).oninput = archive;
   $('pkgFilter').onchange = grid;
 
-  return { open: async () => { $('editor').hidden = true; await grid(); await archive(); } };
+  return { select: id => { selected = id; }, open: async () => { $('editor').hidden = true; await grid(); await archive(); } };
 }
