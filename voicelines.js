@@ -2,9 +2,8 @@
 // These are made-up bot messages, not quotes from any real person.
 export const KASPAROV_VOICELINES = {
   returningPlayer: ['It has been a while. Let’s see what you remember.', 'Welcome back. The board missed you.'],
-  gameStart: ["I am the Keen Analysis & Strategic Post-match Advisor for Rating Optimization & Victory or KASPAROV for short"]
+  gameStart: ["I am the Keen Analysis & Strategic Post-match Advisor for Rating Optimization & Victory or KASPAROV for short"],
   openings: { // the key only needs to appear inside the opening's name
-      openings: { // the key only needs to appear inside the opening's name
     'Italian Game': ['The Italian Game. Rapid development and immediate tension on f7.'],
     'Ruy Lopez': ['The Ruy Lopez. A long-term test of structural understanding.'],
     'Scotch Game': ['The Scotch Game. Opening the center early leaves little room for error.'],
@@ -24,10 +23,10 @@ export const KASPAROV_VOICELINES = {
     'Grünfeld': ['The Grünfeld Defense. Trading central space for dynamic piece pressure.'],
     'Dutch Defense': ['The Dutch Defense. Committing the f-pawn early creates lasting imbalances.'],
   },
-  },
   playerBlunder: ['That one will cost you.', 'Are you sure about that?'],
   playerBrilliant: ['Excellent. I did not expect that.', 'A beautiful sacrifice.'],
   playerCheck: ['Check noted. I have seen worse.', 'My king takes a walk.'],
   gameWin: ['Well played. The point is yours.'],
   gameLoss: ['Good fight. Review it and come back.'],
 };
+
