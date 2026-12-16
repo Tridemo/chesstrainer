@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess Trainer</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;600;700&family=Merriweather:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <header><button id="homeLink" data-view="home" aria-label="Go to the home screen">
@@ -57,7 +56,7 @@
       <p id="syncMsg" class="dim" role="status"></p>
     </fieldset>
   </section>
-  <p class="dim">App version 10</p>
+  <p class="dim">App version <span id="version"></span></p>
 </main>
 
 <main id="play" hidden>
@@ -77,9 +76,9 @@
           </div>
           <button id="play-btn" class="go" aria-label="Play" aria-expanded="false">▶</button>
         </div>
-        <p id="voice" class="voice" aria-live="polite">…</p>
+        <p id="voice" class="voice" aria-live="polite"></p>
       </div>
-      <div class="boardwrap"><div id="evalbar" hidden><i></i></div><div id="board" class="board"></div></div>
+      <div class="boardwrap"><div id="evalbar" hidden><i></i><b id="evalnum"></b></div><div id="board" class="board"></div></div>
       <details>
     <summary>Coach wording (optional, free tiers)</summary>
     <p class="dim">Leave the URL empty to use the built-in notes. Don't enable billing on the account.</p>
@@ -174,15 +173,24 @@
 </main>
 
 <script>
-/* Startup check: if the app can't start, say why on screen */
+/* Change VERSION (devNN) after editing any file, so browsers fetch the new copy */
 (() => {
-  const files = ['app.js','config.js','db.js','drills.js','library.js','maia.js','packages.js','pgn.js','review.js','settings.js','sync.js','gameview.js','board.js','kaspar.js','voicelines.js','openings.js','openings-data.js','study.js','styles.css'];
+  const VERSION = 'dev12'; // shown in Settings, also used to refresh cached files
+  const files = ['app','config','data','board','engine','train','library','openings-data'].map(n => `./${n}.js`);
+  const add = (tag, props) => document.head.append(Object.assign(document.createElement(tag), props));
+  document.getElementById('version').textContent = VERSION;
+  add('link', { rel: 'stylesheet', href: `styles.css?v=${VERSION}` });
+  add('script', { type: 'importmap', textContent: JSON.stringify({
+    imports: Object.fromEntries(files.map(f => [f, `${f}?v=${VERSION}`])) }) });
+  add('script', { type: 'module', src: `app.js?v=${VERSION}` });
+
+  // Startup check: if the app can't start, say why on screen
   let error = '';
   addEventListener('error', e => { if (e.message) error = e.message; });
   setTimeout(async () => {
     if (window.appReady) return;
     const missing = [];
-    for (const f of files)
+    for (const f of [...files, 'styles.css'])
       try { if (!(await fetch(f, { cache: 'no-store' })).ok) missing.push(f); } catch { missing.push(f); }
     const box = document.createElement('p');
     box.style.cssText = 'border:2px solid #d9534f;padding:12px;border-radius:6px';
@@ -192,6 +200,5 @@
   }, 6000);
 })();
 </script>
-<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

@@ -92,7 +92,7 @@ fieldset.syncbox{display:block;background:var(--panel)}
 /* ---------- Game review ---------- */
 .boardwrap{display:flex;gap:8px;align-items:stretch;max-width:550px}
 .boardwrap .board{flex:1;min-width:0;align-self:flex-start;position:relative}
-#evalbar{width:18px;background:#222;border:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end}
+#evalbar{position:relative;width:36px;background:#222;border:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end}
 #evalbar.flip{justify-content:flex-start}
 #evalbar i{display:block;background:#f5f5f5;transition:height .5s}
 .chip{display:inline-block;min-width:22px;padding:0 4px;border-radius:11px;color:#000;font-size:12px;line-height:22px;text-align:center}
@@ -123,9 +123,17 @@ fieldset.syncbox{display:block;background:var(--panel)}
 .who{flex:1;min-width:0}
 #botName{width:100%;border:0;background:none;padding:0;font-weight:700;text-transform:uppercase}
 .who label{display:flex;align-items:center;gap:8px;font-size:.85rem}
-#elo{flex:1;min-width:0;appearance:none;height:10px;padding:0;border:1px solid var(--edge);border-radius:5px;
-  background:linear-gradient(90deg,var(--brass) var(--p),var(--bg) var(--p))}
-#elo::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:var(--brass);border:2px solid var(--text)}
+/* Rating slider. The thumb is 22px wide, so its center travels from 11px to (width - 11px);
+   --fill puts the colored part exactly under it. Track and thumb are styled for WebKit and Firefox */
+#elo{--thumb:22px;--fill:calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--r,.5));
+  flex:1;min-width:0;height:var(--thumb);padding:0;border:0;background:none;appearance:none;-webkit-appearance:none}
+#elo::-webkit-slider-runnable-track{height:10px;border:1px solid var(--edge);border-radius:6px;background-origin:border-box;
+  background:linear-gradient(90deg,var(--brass) var(--fill),var(--bg) var(--fill))}
+#elo::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:var(--thumb);height:var(--thumb);
+  margin-top:calc((10px - var(--thumb)) / 2);border-radius:50%;background:var(--brass);border:2px solid var(--text)}
+#elo::-moz-range-track{height:10px;border:1px solid var(--edge);border-radius:6px;background:var(--bg)}
+#elo::-moz-range-progress{height:10px;border-radius:6px;background:var(--brass)}
+#elo::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border-radius:50%;background:var(--brass);border:2px solid var(--text)}
 #youPlay{width:40px;height:40px;background:var(--light);border-radius:6px}
 .side-panel{align-self:start;padding:12px;min-width:0;max-height:none}
 .opening-head{border-bottom:2px solid var(--edge);padding-bottom:6px}
@@ -164,3 +172,10 @@ fieldset.syncbox{display:block;background:var(--panel)}
 #confirm{flex-basis:100%;text-align:right}
 .reviewing .start,.reviewing .voice,#playgrid.reviewing .tracker-foot{display:none}
 #games button.selected{border:2px solid var(--brass)}
+
+/* Drag and drop, voice box, evaluation number */
+.board{touch-action:none;user-select:none;-webkit-user-select:none}
+.ghost{position:fixed;z-index:50;pointer-events:none;margin:0}
+.voice:empty{visibility:hidden} /* keeps its space, so nothing shifts */
+#evalnum{position:absolute;left:0;right:0;text-align:center;font-size:11px;line-height:1;padding:3px 0}
+#evalnum.top{top:0}#evalnum.bottom{bottom:0}

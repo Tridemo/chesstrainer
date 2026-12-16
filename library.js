@@ -1,8 +1,10 @@
+// Library screen.
+// Sections: LIBRARY
+import { addMove, getPackages, openingName, parseTrees, savePackage, writePgn } from './data.js';
+import { pieceUrl } from './board.js';
+
+/* ==================== LIBRARY ==================== */
 // Library screen: package grid, create/edit dialog, move-tree editor, game archive.
-import { parseTrees, addMove, writePgn } from './pgn.js?v=10';
-import { getPackages, savePackage } from './packages.js?v=10';
-import { openingName } from './openings.js?v=10';
-import { pieceUrl } from './settings.js?v=10';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -103,7 +105,7 @@ export function initLibrary({ Chess, db, drawBoard, openReview, onChange }) {
   function show() {
     drawBoard($('edBoard'), new Chess(node.fen), pkg.color[0], sel, {}, (sq, hints, promotion) => {
       if (hints.includes(sq)) { node = addMove(Chess, node, { from: sel, to: sq, promotion }); sel = null; }
-      else sel = sq;
+      else sel = sel !== sq && new Chess(node.fen).get(sq) ? sq : null; // same piece or empty square deselects
       show();
     }, node.parent ? node : null);
     const path = [];

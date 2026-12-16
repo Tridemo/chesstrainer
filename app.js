@@ -1,21 +1,16 @@
+// Startup, homepage, practice game, Kasparov and the review screen.
+// Sections: APP, KASPAR, GAMEVIEW
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
+import { LABELS, analyse, isSacrifice, loadMaia, maiaMove, review, winPct } from './engine.js';
+import { KASPAROV_VOICELINES as LINES, VOICELINE_MS, MIN_PLIES, POINTS, RATING_GROUPS as GROUPS, REVIEW } from './config.js';
+import { drawBoard, pieceUrl, reloadSettings } from './board.js';
+import { addGame, addPoint, db, exportFile, initSync, isBook, markChanged, migrate, openingName, packageNames, repertoireReply } from './data.js';
+import { initLibrary } from './library.js';
+import { addMistakes, initDrills, initStudy, polish } from './train.js';
+
+/* ==================== APP ==================== */
 // App entry point. Sections: homepage, practice game, review, sync.
 // Tunable numbers live in config.js. See README.md for the file map.
-import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0/+esm';
-import {review,analyse,winPct,isSacrifice} from './review.js?v=10';
-import {say,gameStarted,gameEnded,openingSeen} from './kaspar.js?v=10';
-import {REVIEW} from './config.js?v=10';
-import {drawBoard} from './board.js?v=10';
-import {initGameView} from './gameview.js?v=10';
-import {openingName,isBook,packageNames} from './openings.js?v=10';
-import {pieceUrl,reloadSettings} from './settings.js?v=10';
-import {POINTS,MIN_PLIES,RATING_GROUPS as GROUPS} from './config.js?v=10';
-import {repertoireReply} from './packages.js?v=10';
-import {initLibrary} from './library.js?v=10';
-import {initDrills,addMistakes,polish} from './drills.js?v=10';
-import {initStudy} from './study.js?v=10';
-import {initSync,markChanged} from './sync.js?v=10';
-import {db,addPoint,addGame,migrate,exportFile} from './db.js?v=10';
-import {maiaMove,loadMaia} from './maia.js?v=10';
 window.appReady=true; // tells the startup check in index.html that all files loaded
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -90,8 +85,13 @@ $('llmModel').onchange=$('llmKey').onchange=saveLlm;
 /* Practice */
 var view; // review screen, created below
 let chess=new Chess(), me='w', sel=null, over=true, inBook=true, gameId=0;
-const fillElo=()=>{const s=$('elo');s.style.setProperty('--p',(s.value-s.min)/(s.max-s.min)*100+'%');$('eloOut').textContent=s.value};
-$('elo').value=load('ct_elo',1200);
+// Keep the rating inside the slider's range and on its steps (bad saved values fall back to 1200)
+const clampElo=v=>{const s=$('elo'),min=+s.min,max=+s.max,step=+s.step;
+  if(!Number.isFinite(+v)||v===null||v==='') v=1200;
+  return Math.min(max,Math.max(min,min+Math.round((v-min)/step)*step))};
+// --r (0 to 1) places the colored fill under the thumb, see #elo in styles.css
+const fillElo=()=>{const s=$('elo');s.value=clampElo(s.value);s.style.setProperty('--r',(s.value-s.min)/(s.max-s.min));$('eloOut').textContent=s.value};
+$('elo').value=clampElo(load('ct_elo',1200));
 fillElo();
 $('elo').oninput=()=>{fillElo();save('ct_elo',+$('elo').value);markChanged()};
 $('token').value=load('ct_token','');
@@ -144,7 +144,7 @@ function click(sq,hints,promotion){
     else{comment(chess.history({verbose:true}).at(-1));bot()}
     return;
   }
-  sel=chess.get(sq)?.color===me?sq:null;
+  sel=chess.get(sq)?.color===me&&sq!==sel?sq:null; // the same piece again deselects
   draw();
 }
 
@@ -300,7 +300,7 @@ async function openReview(game){
   try{
     customNames=await packageNames(Chess,db);
     let r=await db.reviews.get(game.id);
-    if(r?.v!==2){ // no review yet, or one from the older format
+    if(r?.v!==3){ // no review yet, or one from the older format
       r=await review(Chess,game.pgn,(fen,depth)=>{
         if(id!==gameId) throw new Error('cancelled');
         return analyse(fen,depth);
@@ -324,7 +324,127 @@ await migrate(key);
 await home();
 initSync(()=>{ // newer data arrived from another device
   reloadSettings();
-  $('elo').value=load('ct_elo',1200);fillElo();
+  $('elo').value=clampElo(load('ct_elo',1200));fillElo();
   home();refreshNames();
   if(!$('library').hidden&&$('editor').hidden) library.open();
 });
+
+/* ==================== KASPAR ==================== */
+// Decides when Kasparov speaks. The text itself lives in voicelines.js.
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+let said = new Set(); // opening lines already used this game
+
+let voiceTimer = null;
+function hideVoice() { clearTimeout(voiceTimer); document.getElementById('voice').textContent = ''; }
+function speak(lines) {
+  if (!lines?.length) return;
+  hideVoice(); // a new line replaces the old one and restarts the timer
+  document.getElementById('voice').textContent = lines[Math.floor(Math.random() * lines.length)];
+  voiceTimer = setTimeout(hideVoice, VOICELINE_MS);
+}
+export const say = trigger => speak(LINES[trigger]);
+
+export function gameStarted() {
+  said = new Set();
+  hideVoice();
+  const last = +localStorage.getItem('lastPlayedTimestamp');
+  if (last && Date.now() - last >= WEEK) say('returningPlayer');
+}
+export const gameEnded = () => localStorage.setItem('lastPlayedTimestamp', Date.now());
+
+// Speaks once per opening; the most specific matching key wins
+export function openingSeen(name) {
+  const key = Object.keys(LINES.openings).filter(k => name.includes(k)).sort((a, b) => b.length - a.length)[0];
+  if (key && !said.has(key)) { said.add(key); speak(LINES.openings[key]); }
+}
+
+/* ==================== GAMEVIEW ==================== */
+// Review screen: eval bar and graph, badges, best-move arrow, move list, Retry.
+
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const chip = label => { const s = el('b', { className: 'chip', textContent: LABELS[label][0], title: label }); s.style.background = LABELS[label][1]; return s; };
+
+export function initGameView({ Chess, drawBoard, getNames }) {
+  let data = null, me = 'w', ply = 0, mode = 'view', sel = null; // ply 0 = start position
+
+  function arrow({ from, to }) {
+    const at = sq => {
+      const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
+      return me === 'w' ? [f + .5, 7.5 - r] : [7.5 - f, r + .5];
+    };
+    const [x1, y1] = at(from), [x2, y2] = at(to), a = Math.atan2(y2 - y1, x2 - x1);
+    const tip = (d, w) => `${x2 - d * Math.cos(a) + w * Math.sin(a)},${y2 - d * Math.sin(a) - w * Math.cos(a)}`;
+    $('board').insertAdjacentHTML('beforeend', `<svg class="arrow" viewBox="0 0 8 8"><line x1="${x1}" y1="${y1}" x2="${x2 - .3 * Math.cos(a)}" y2="${y2 - .3 * Math.sin(a)}"/><polygon points="${x2},${y2} ${tip(.4, .28)} ${tip(.4, -.28)}"/></svg>`);
+  }
+
+  function draw() {
+    const m = data.moves[ply - 1], before = mode !== 'view';
+    const chess = new Chess(!m ? data.moves[0].fen : before ? m.fen : m.after);
+    drawBoard($('board'), chess, me, sel, {}, (sq, hints, promotion) => {
+      if (mode !== 'retry') return;
+      if (!hints.includes(sq)) { sel = chess.get(sq)?.color === m.color && sq !== sel ? sq : null; return draw(); }
+      const ok = sel === m.best.from && sq === m.best.to && (!m.best.promotion || promotion === m.best.promotion);
+      sel = null;
+      if (ok) mode = 'best';
+      draw();
+      $('coach').textContent = ok ? 'Correct! That is the best move.' : 'Not quite. Try again.';
+    }, (before ? data.moves[ply - 2] : m) ?? null); // tint the last move shown
+    const bad = m && ['Inaccuracy', 'Mistake', 'Blunder'].includes(m.label);
+    if (m && !before) $('board').querySelector(`[aria-label^="${m.to}"]`)?.append(chip(m.label));
+    if (m?.best && (mode === 'best' || (mode === 'view' && bad))) arrow(m.best);
+    // Evaluation bar, coach card, list and graph marker
+    const pct = m ? winPct(m.cp) : 53;
+    $('evalbar').classList.toggle('flip', me === 'b');
+    $('evalbar').firstElementChild.style.height = pct + '%';
+    const text = evalText(m), whiteAhead = !m || m.cp >= 0;
+    $('evalnum').textContent = $('evalbar').title = text;
+    // The number sits at the end of the side that is ahead, on that side's color
+    $('evalnum').className = whiteAhead === (me === 'w') ? 'bottom' : 'top';
+    $('evalnum').style.color = whiteAhead ? '#222' : '#fff';
+    $('coach').textContent = mode === 'retry' ? `Find the best move for ${m.color === 'w' ? 'White' : 'Black'}.`
+      : m ? `${m.number}${m.color === 'w' ? '.' : '...'} ${m.san} · ${m.label}. ${m.text}` : 'Step through the game, or tap the graph.';
+    $('showBest').disabled = $('retry').disabled = !bad;
+    $('playName').textContent = openingName(data.moves.slice(0, ply).map(x => ({ fen: x.after })), getNames());
+    [...$('list').children].forEach((b, i) => b.classList.toggle('on', i === ply - 1));
+    $('cursor')?.setAttribute('x1', ply); $('cursor')?.setAttribute('x2', ply);
+  }
+
+  // From White's side: +1.4, -0.7, M3 (mate in 3) or # (checkmate on the board)
+  const evalText = m => {
+    if (!m) return '0.0';
+    if (m.mate != null) return m.mate === 0 ? '#' : 'M' + Math.abs(m.mate);
+    const v = Math.round(m.cp / 10) / 10;
+    return v === 0 ? '0.0' : (v > 0 ? '+' : '') + v.toFixed(1);
+  };
+
+  function go(n) { ply = Math.max(0, Math.min(data.moves.length, n)); mode = 'view'; sel = null; draw(); }
+
+  function summary() {
+    const n = data.moves.length;
+    const card = c => el('div', { className: 'acc' }, el('small', { textContent: c === 'w' ? 'White' : 'Black' }), el('b', { textContent: data.accuracy[c] + '%' }));
+    const count = (l, c) => data.moves.filter(m => m.color === c && m.label === l).length;
+    const table = el('table', {}, el('tr', {}, el('th', { textContent: 'Move' }), el('th', { textContent: 'White' }), el('th', { textContent: 'Black' })),
+      ...Object.keys(LABELS).map(l => el('tr', {}, el('td', {}, chip(l), ' ' + l), el('td', { textContent: count(l, 'w') }), el('td', { textContent: count(l, 'b') }))));
+    $('summary').replaceChildren(el('div', { className: 'row' }, card('w'), card('b')), table);
+    const pts = [53, ...data.moves.map(m => winPct(m.cp))].map((p, i) => `${i},${100 - p}`).join(' ');
+    $('graph').innerHTML = `<svg viewBox="0 0 ${n} 100" preserveAspectRatio="none"><polygon points="0,100 ${pts} ${n},100"/><line class="mid" x1="0" x2="${n}" y1="50" y2="50"/><line id="cursor" y1="0" y2="100"/></svg>`;
+    $('graph').onclick = e => { const r = $('graph').getBoundingClientRect(); go(Math.round((e.clientX - r.left) / r.width * n)); };
+    $('list').replaceChildren(...data.moves.map((m, i) => el('button', { onclick: () => go(i + 1) },
+      `${m.number}${m.color === 'w' ? '.' : '...'} ${m.san} `, chip(m.label))));
+  }
+
+  $('first').onclick = () => go(0);
+  $('prev').onclick = () => go(ply - 1);
+  $('next').onclick = () => go(ply + 1);
+  $('last').onclick = () => go(data.moves.length);
+  $('showBest').onclick = () => { mode = 'best'; sel = null; draw(); };
+  $('retry').onclick = () => { mode = 'retry'; sel = null; draw(); };
+  const toggle = on => { for (const id of ['review', 'evalbar']) $(id).hidden = !on; $('moves').hidden = on; $('back').parentElement.hidden = on; };
+
+  return {
+    get active() { return !!data; },
+    show(review, color) { data = review; me = color; toggle(true); summary(); go(0); },
+    close() { data = null; toggle(false); $('list').replaceChildren(); },
+  };
+}

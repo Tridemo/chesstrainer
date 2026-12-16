@@ -1,19 +1,13 @@
 # Chess Trainer file map
 | File | What to edit there |
 | --- | --- |
-| config.js | points, review depth and thresholds |
-| styles.css | colors, font, layout |
-| index.html | screen layout and text |
-| app.js | homepage, practice game, review screen, sync buttons |
-| packages.js | Opening Package model, active filter, practice replies |
-| library.js | package grid, editor, game archive |
-| study.js / drills.js | spaced repetition / mistake and endgame drills |
-| review.js / maia.js | Stockfish review / human-like bot |
-| db.js / pgn.js | storage and Gist sync / PGN reading and writing |
-| settings.js | theme, board and piece presets |
-| openings.js / openings-data.js | opening name display |
-| sync.js | GitHub Gist cloud sync |
-| gameview.js | game review screen |
-| board.js | chessboard: highlights, promotion, arrows |
-| voicelines.js | Kasparov’s lines: edit these |
-| kaspar.js | when Kasparov speaks |
+| config.js | points, review strictness, Kasparov’s lines |
+| styles.css | colors and layout |
+| index.html | screen text and layout, VERSION number |
+| app.js | homepage, practice game, Kasparov, review screen |
+| board.js | chessboard and appearance settings |
+| data.js | storage, sync, packages, opening names |
+| engine.js | Stockfish review and Maia bot |
+| train.js | study and drills |
+| library.js | library screen |
+DON'T EDIT STOCKFISH OR OPENINGS-DATA
